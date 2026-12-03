@@ -35,7 +35,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-cbf8550a.js";
+            window.path_to_searchindex_js = "../searchindex-a9bcf750.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-5de2427f.js"></script>
@@ -374,11 +374,13 @@ boolean</p>
 <li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/nixos/ssh/options.nix">noxa/modules/nixos/ssh/options.nix</a></li>
 </ul>
 <h2 id="sshgrantsnamesshgenkeytype"><a class="header" href="#sshgrantsnamesshgenkeytype">ssh.grants.&lt;name&gt;.sshGenKeyType</a></h2>
-<p>When generating SSH keys use this key type.</p>
+<p>When generating SSH keys use this key type. <code>mldsa44-ed25519</code> is post-quantum
+(ML-DSA-44 + Ed25519 hybrid, OpenSSH &gt;= 10.6); the target host must accept it
+(<code>PubkeyAcceptedAlgorithms</code>), older OpenSSH versions cannot use the key.</p>
 <p><em>Type:</em>
-one of “ed25519”, “rsa”</p>
+one of “mldsa44-ed25519”, “ed25519”, “rsa”</p>
 <p><em>Default:</em></p>
-<pre><code class="language-nix">"ed25519"
+<pre><code class="language-nix">"mldsa44-ed25519"
 </code></pre>
 <p><em>Declared by:</em></p>
 <ul>

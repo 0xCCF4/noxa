@@ -417,19 +417,21 @@ true
 
 
 
-When generating SSH keys use this key type\.
+When generating SSH keys use this key type\. ` mldsa44-ed25519 ` is post-quantum
+(ML-DSA-44 + Ed25519 hybrid, OpenSSH >= 10\.6); the target host must accept it
+(` PubkeyAcceptedAlgorithms `), older OpenSSH versions cannot use the key\.
 
 
 
 *Type:*
-one of “ed25519”, “rsa”
+one of “mldsa44-ed25519”, “ed25519”, “rsa”
 
 
 
 *Default:*
 
 ```nix
-"ed25519"
+"mldsa44-ed25519"
 ```
 
 *Declared by:*
