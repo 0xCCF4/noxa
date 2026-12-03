@@ -39,6 +39,11 @@
                     )
                 else
                   "~/.ssh/known_hosts";
+            } // optionalAttrs config.ssh.postQuantum.enable {
+              # grant aliases don't necessarily match ssh.postQuantum.hostPatterns
+              KexAlgorithms = concatStringsSep "," config.ssh.postQuantum.kexAlgorithms;
+            } // optionalAttrs config.ssh.postQuantum.mldsaHostKeysOnly {
+              HostKeyAlgorithms = "ssh-mldsa44-ed25519";
             };
           in
           [{
