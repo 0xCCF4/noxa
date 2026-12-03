@@ -36,10 +36,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-395c5dd1.js";
+            window.path_to_searchindex_js = "searchindex-67c4f0fc.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-5de2427f.js"></script>
+        <script src="toc-8316b110.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -179,136 +179,140 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="intro"><a class="header" href="#intro">Intro</a></h1>
-<p><strong>Noxa</strong> is a tool to ease the configuration of multi-host NixOS configurations.
-Starting with the motivation, design goals, and design decisions, this handbook guides
-you through setting up a multi-host NixOS configuration.</p>
+<p><strong>Noxa</strong> is a harness and a set of NixOS modules that make cross-host
+features easy in a multi-host NixOS setup. This handbook starts with the
+motivation and design, then guides you through setting up a Noxa project.</p>
 <h2 id="motivation"><a class="header" href="#motivation">Motivation</a></h2>
-<p>NixOS is a Linux distribution configuration solution composed of modules and packages
-<a href="https://nixos.org/manual/nixos/stable/#preface">NixOS Manual</a>. While
-<a href="https://github.com/NixOS/nixpkgs/">nixpkgs</a> provides many modules for configuring NixOS
-machines, it lacks fundamental support for configuration beyond the scope of a single host.</p>
-<p>In practice, some hosts share configuration settings. Imagine that you configure four
-different NixOS machines and would like to set up a WireGuard overlay network between them.
-You will likely configure <code>networking.wireguard.interfaces.&lt;name&gt;</code> on each host,
-but there are several open questions:</p>
+<p>NixOS configures a Linux distribution through modules and packages (see the
+<a href="https://nixos.org/manual/nixos/stable/#preface">NixOS Manual</a>).
+<a href="https://github.com/NixOS/nixpkgs/">nixpkgs</a> ships many modules for a single
+host, but it has no built-in support for configuration that spans several
+hosts.</p>
+<p>In practice, hosts often share configuration. Say you configure four NixOS
+machines and want a WireGuard overlay network between them. You could set
+<code>networking.wireguard.interfaces.&lt;name&gt;</code> on each host, but two questions come
+up:</p>
 <ol>
-<li>Is specifying each network redundantly on each host necessary? Boiling it down: specifying a network (and members) once globally should be enough, right?</li>
-<li>How do you manage secrets efficiently? Preshared connection keys, for example, are owned not by one but by two hosts. Should you specify them on several hosts redundantly, or would it be sufficient to declare the network topology globally?</li>
+<li>Do you need to repeat the network definition on every host? Declaring a network (and its members) once, globally, should be enough.</li>
+<li>How do you manage secrets? A pre-shared connection key belongs to two hosts, not one. Do you declare it redundantly on both hosts, or does declaring the network topology once suffice?</li>
 </ol>
-<p>The problem we face here is, that the existance/declaration of the overlay network is conceptually
-not part any host specific configuration. Instead only the membership to this network
-might be a host specific setting.</p>
-<p><strong>Noxa</strong> builds another layer on top of the “normal”
-per-system nixos configuration by providing inter host dependencies and configuration options; a higher-abstraction module system environment (see the Examples below).</p>
+<p>The overlay network itself is not part of any single host’s configuration.
+Only a host’s <em>membership</em> in that network is a host-specific setting.</p>
+<p>Multi-host configuration itself is already possible without Noxa.
+<a href="https://github.com/ehllie/ez-configs">ez-configs</a> discovers and builds many
+hosts from one flake, and one host can read another host’s configuration
+through <code>self.nixosConfigurations</code>. Noxa does not replace this. Noxa adds the
+parts that ez-configs does not have: a harness for cross-host options and
+modules that use it for common multi-host tasks.</p>
 <h2 id="goal"><a class="header" href="#goal">Goal</a></h2>
-<p>The goal of <strong>Noxa</strong> is to fill the gap of nixos-modules limited to only a single host,
-providing a framework to support the configuration of multiple hosts that:</p>
+<p><strong>Noxa</strong> does not build hosts. ez-configs does that. Noxa gives you:</p>
 <ol>
-<li>Depend on each other</li>
-<li>Depend on a global configuration that is not part of any specific host</li>
-<li>Automate as many tasks that multi-host management demands (like exchanging secrets, overlay network configuration, inter device SSH connection setup, …).</li>
+<li><strong>The harness:</strong> a flake-parts module that plugs into ez-configs. It adds
+the <code>noxa.managedNodes</code> list, options that describe a whole fleet (for
+example <code>noxa.wireguard</code>), and the <code>noxa</code> special argument (with
+<code>noxa.lib</code>) in every host.</li>
+<li><strong>The modules:</strong> NixOS modules that use the harness for common multi-host
+tasks: secret exchange (<code>secrets</code>), overlay networks (<code>wireguard</code>), and
+cross-host SSH access (<code>ssh</code>). A host imports only the modules it needs.</li>
 </ol>
-<h2 id="how-does-it-work"><a class="header" href="#how-does-it-work">How does it work</a></h2>
-<p>At the highest level, <strong>Noxa</strong> uses the nixpkgs module system to declare global
-settings and entities that do not belong to any specific host and the hosts itself.
-Settings specified here (in <em>noxa modules</em>) do not belong to the configuration of
-any specific host unless specified under <code>nodes.&lt;name&gt;.configuration</code>,
-which holds the configuration of the host <code>&lt;name&gt;</code>.</p>
-<p>For example, the following <em>Noxa module</em> declares two hosts, while <code>hostB</code>
-depends on the configuration values of <code>hostA</code>.</p>
-<pre><code class="language-nix">{config, ...}: {
-    # Declaration of `hostA`
-    nodes.hostA.configuration = {
-        # Add prometheus node exporter on non-default port
-        services.prometheus.exporters.node = {
-            enable = true;
-            openFirewall = true;
-            port = 6000;
-        };
+<h2 id="how-it-works"><a class="header" href="#how-it-works">How it works</a></h2>
+<p><strong>Noxa</strong> ships as a <a href="https://flake.parts/">flake-parts</a> module. You import it
+into your own flake, alongside <a href="https://github.com/ehllie/ez-configs">ez-configs</a>,
+which discovers your hosts and builds each <code>nixosConfigurations.&lt;name&gt;</code> entry.
+Noxa adds two things on top: <code>noxa.managedNodes</code>, an explicit list of which
+hosts join the Noxa mesh, and <code>noxa.wireguard</code>, cross-host network topology
+that does not belong to any single host. A host opts into Noxa’s own NixOS
+modules (wireguard, SSH, secrets) by importing them.</p>
+<pre><code class="language-nix"># flake.nix
+{
+  # noxa.flakeModules.default also imports ez-configs.
+  imports = [ inputs.noxa.flakeModules.default ];
 
-        /* Other NixOS configuration options */
-    };
+  ezConfigs.root = self.outPath;
+  noxa.managedNodes = [ "hostA" "hostB" ];
 
-    # Declaration of `hostB`
-    nodes.hostB.configuration = {
-        # Import some nixos module for this host only
-        imports = [
-            ./some-nixos-module.nix
-        ];
+  # A network that does not belong to any single host.
+  noxa.wireguard.overlay-lan = {
+    networkAddress = "10.0.0.0/24";
+    members.hostA.deviceAddresses = "10.0.0.1/32";
+    members.hostB.deviceAddresses = "10.0.0.2/32";
+  };
+}
+</code></pre>
+<pre><code class="language-nix"># hosts/hostB.nix, discovered by ez-configs
+{ config, self, noxa, ... }: {
+  imports = [ noxa.nixosModules.wireguard ];
 
-        # Configure prometheus collector
-        services.prometheus = {
-            enable = true;
-            scrapeConfigs = [{
-                job_name = "node";
-                targets = [
-                    # access config of `hostA`
-                    "hostA:${config.nodes.hostA.configuration.services.prometheus.exporters.node.port}"
-                ]
-            }];
-        };
-    };
-
-    imports = [
-        ./some-other-noxa-module.nix
-    ];
-
-    /* Other Noxa configuration options */
+  # Read hostA's own config directly. This is plain flake and ez-configs
+  # behavior, not a Noxa feature: self.nixosConfigurations is an ordinary
+  # flake output, reachable from any host's own module.
+  services.prometheus.scrapeConfigs = [{
+    job_name = "node";
+    targets = [ "hostA:${toString self.nixosConfigurations.hostA.config.services.prometheus.exporters.node.port}" ];
+  }];
 }
 </code></pre>
 <blockquote>
-<p>For a reference, which options are available to <em>noxa modules</em> checkout <a href="#modules">Modules</a>.</p>
+<p>For a reference of Noxa’s own options, see <a href="#modules">Modules</a>.</p>
 </blockquote>
 <h2 id="getting-started"><a class="header" href="#getting-started">Getting started</a></h2>
-<p>To quick start, initialize a new <em>noxa/nixos</em> project via:</p>
+<p>To start, initialize a new <em>noxa/nixos</em> project:</p>
 <pre><code class="language-bash">nix flake init --template github:0xccf4/noxa
 </code></pre>
-<p>Compiling and deploying a new configuration, is done via the “normal” nixos
-build commands, e.g.:</p>
+<p>Compile and deploy a configuration with the standard NixOS commands:</p>
 <pre><code class="language-bash">nixos-rebuild switch --flake .#&lt;hostname&gt;
 </code></pre>
-<p>A more detailed guide is found in <a href="#getting-started-1">Getting Started</a></p>
+<p>The <a href="#getting-started-1">Getting Started</a> page walks through this in
+detail.</p>
 <h2 id="contributing"><a class="header" href="#contributing">Contributing</a></h2>
-<p>Contributions are welcome. Suggest new features and bugs via issues. Pull requests are welcome.</p>
+<p>Contributions are welcome. File issues for bugs or feature requests. Pull
+requests are welcome too.</p>
 <h2 id="related-projects"><a class="header" href="#related-projects">Related projects</a></h2>
-<p>List of other multi-host configuration frameworks (feel free to add others):</p>
+<p>Other multi-host configuration projects (send a PR to add more):</p>
 <ul>
 <li><a href="https://github.com/infinisil/nixus/">nixus @infinisil (GPLv3)</a></li>
 </ul>
 <blockquote>
-<p>Why another framework?</p>
-<p>Initially <a href="https://github.com/0xCCF4/">@0xCCF4</a> started the project to learn Nix in-depth,
-but since it has grown into a usable multi-host configuration framework that is used on a daily basis.</p>
+<p>Why another project?</p>
+<p><a href="https://github.com/0xCCF4/">@0xCCF4</a> started the project to learn Nix in
+depth. It has since grown into a harness and module set for multi-host
+NixOS setups, used as a daily driver.</p>
 </blockquote>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="getting-started-1"><a class="header" href="#getting-started-1">Getting Started</a></h1>
 <h2 id="quick-start"><a class="header" href="#quick-start">Quick start</a></h2>
-<p>Create a new <em>noxa</em> project via:</p>
+<p>Create a new <em>noxa</em> project:</p>
 <pre><code class="language-bash">nix flake init --template github:0xccf4/noxa
 </code></pre>
-<p>Which will set you up with a basic template project structured as follows:</p>
+<p>This sets up a template project structured as follows:</p>
 <ul>
-<li><code>hardware</code> contains the <code>hardware-configuration.nix</code> files of your hosts.</li>
-<li><code>hosts</code> contains the toplevel definitions of your machines/hosts</li>
-<li><code>modules/home</code> contains <a href="https://github.com/nix-community/home-manager/">home-manager</a> modules</li>
-<li><code>modules/nixos</code> contains nixos modules</li>
-<li><code>modules/noxa</code> contains noxa modules</li>
-<li><code>packages</code> contains custom nix derivation which will be available to your hosts</li>
-<li><code>parts</code> contains <a href="https://flake.parts/">flake-parts</a> modules to build up your flake.nix</li>
-<li><code>users</code> contains the definition of your users, with their respective home-manager modules</li>
-<li><code>secrets</code> will contain the secrets of your hosts</li>
+<li><code>hardware</code> holds the <code>hardware-configuration.nix</code> files of your hosts.</li>
+<li><code>hosts</code> holds the top-level configuration of each host. ez-configs discovers files here automatically.</li>
+<li><code>nixos-modules</code> holds NixOS modules applied to every host.</li>
+<li><code>modules/home</code> holds <a href="https://github.com/nix-community/home-manager/">home-manager</a> modules.</li>
+<li><code>modules/nixos</code> holds your own NixOS modules.</li>
+<li><code>packages</code> holds custom derivations, available to your hosts through an overlay.</li>
+<li><code>parts</code> holds <a href="https://flake.parts/">flake-parts</a> modules that build up your <code>flake.nix</code>.</li>
+<li><code>users</code> holds your user definitions, each with its own home-manager module.</li>
+<li><code>secrets</code> holds the (encrypted) secrets for your hosts.</li>
 </ul>
-<p>Of course feel free to change, restructure and adapt the project to your needs. The above is just a template to get you started fast. For additional information see also the <a href="https://github.com/0xCCF4/noxa/blob/main/examples/default/README.md">README.md</a> of the template.</p>
+<p>Change, restructure, and adapt the project freely. This is a starting point,
+not a fixed layout. For more detail, see the template’s
+<a href="https://github.com/0xCCF4/noxa/blob/main/examples/default/README.md">README.md</a>.</p>
 <h2 id="setting-up-noxa"><a class="header" href="#setting-up-noxa">Setting up noxa</a></h2>
 <blockquote>
-<p>When using the template project, skip this step.</p>
+<p>Skip this step when you use the template project.</p>
 </blockquote>
-<p>To add <em>noxa</em> to your flake, 1. add it as an input to your <code>flake.nix</code>, then, 2. instantiate it via <code>noxa.lib.noxa-instantiate</code>.</p>
-<p>Below you will find an example <code>flake.nix</code>:</p>
+<p>Noxa ships as a <a href="https://flake.parts/">flake-parts</a> module, built on top of
+<a href="https://github.com/ehllie/ez-configs">ez-configs</a> for host discovery. Add
+both to your <code>flake.nix</code>:</p>
 <pre><code class="language-nix">{
   inputs = {
     # Nixpkgs
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
+
+    # Flake parts, build flake outputs modularly
+    flake-parts.url = "github:hercules-ci/flake-parts";
 
     # Noxa
     noxa = {
@@ -338,391 +342,395 @@ but since it has grown into a usable multi-host configuration framework that is 
     };
   };
 
-  outputs =
-    { self
-    , nixpkgs
-    , agenix
-    , agenix-rekey
-    , noxa
-    , home-manager
-    , ...
-    }:
-      with nixpkgs.lib; with builtins;
-      {
-        # Noxa configuration
-        noxaConfiguration = noxa.lib.noxa-instantiate {
-          modules = [ ./config.nix ];
-          specialArgs = {
-            inherit agenix;
-            inherit agenix-rekey;
-            inherit home-manager;
-          };
-        };
-      };
+  outputs = inputs@{ self, flake-parts, noxa, ... }:
+    flake-parts.lib.mkFlake { inherit inputs; } {
+      systems = [ "x86_64-linux" ];
+      imports = [
+        noxa.flakeModules.default
+        ./config.nix
+      ];
+    };
 }
 </code></pre>
-<p>The function <code>noxa.lib.noxa-instantiate</code> will instantiate your configuration and accepts as arguments:</p>
-<ul>
-<li><code>modules</code>: A list of <em>noxa modules</em> which will be used to build up your configuration. In here, you will add your hosts and other configuration options.</li>
-<li><code>specialArgs</code>: A set of arguments which will be passed to all <em>noxa modules</em></li>
-</ul>
-<p><em>Noxa</em> uses the same module system as nixos and home-manager, so all concept of options, modules, etc. apply to <em>noxa modules</em> as well.</p>
+<p><code>config.nix</code> sets up ez-configs and Noxa’s own options:</p>
+<pre><code class="language-nix">{ inputs, self, config, ... }: {
+  # Use the flake's own store path. A `./.` path literal fails in
+  # read-only evaluation, for example in `nix flake check`.
+  ezConfigs.root = self.outPath;
+  # ezConfigs.nixos.configurationsDirectory defaults to ./nixos-configurations;
+  # override it to keep the `hosts` directory name from the template.
+  ezConfigs.nixos.configurationsDirectory = "${config.ezConfigs.root}/hosts";
+
+  ezConfigs.nixos.specialArgs = {
+    inherit (inputs) agenix agenix-rekey home-manager;
+  };
+}
+</code></pre>
+<p><code>noxa.flakeModules.default</code> brings in <code>ezConfigs.*</code> (host discovery and
+defaults) and Noxa’s own <code>noxa.managedNodes</code>/<code>noxa.wireguard</code> options. Every
+host built by ez-configs also gets <code>self</code> and a <code>noxa</code> specialArg (carrying
+<code>noxa.lib</code>, <code>noxa.managedNodes</code>, and <code>noxa.wireguard</code>) automatically. You do
+not need to pass these yourself.</p>
 <h2 id="adding-a-new-host"><a class="header" href="#adding-a-new-host">Adding a new host</a></h2>
 <blockquote>
-<p>When using the template project, navigate to <code>hosts/</code>, just add a new file with the name of your host, e.g. <code>vm-alice.nix</code> and add the configuration of your host there. This file will the the toplevel declaration of your host, like the normal <code>configuration.nix</code> file of a nixos configuration. (To let nix know about the new file, you will have to <code>git add</code> it.)</p>
+<p>When you use the template project, add a file under <code>hosts/</code>, named after
+your host, e.g. <code>vm-alice.nix</code>. It is the top-level configuration of that
+host, exactly like the <code>configuration.nix</code> of a plain NixOS setup. Since
+the file is new, <code>git add</code> it so Nix picks it up.</p>
 </blockquote>
-<p>Adding a host can be done via declaring it inside a <em>noxa module</em>, e.g.:</p>
-<pre><code class="language-nix">{...}: {
-  nodes.hostA = {
-    # Host specific configuration options, e.g.:
-    configuration = {
-      # Add prometheus node exporter on non-default port
-      services.ssh.enable = true;
+<p>A host is a plain NixOS module discovered by ez-configs. To join the Noxa
+mesh, list it in <code>noxa.managedNodes</code> (it defaults to every discovered host,
+so most setups need no extra step) and import whichever Noxa modules the
+host needs:</p>
+<pre><code class="language-nix"># hosts/hostA.nix
+{ noxa, ... }: {
+  ssh.enable = true;
 
-      /* Other NixOS configuration options */
-    };
-  };
-
-  nodeNames = [ "hostA" ];
+  # Opt into Noxa's cross-host SSH module for this host
+  imports = [ noxa.nixosModules.ssh ];
 }
 </code></pre>
 <h2 id="setting-up-secrets"><a class="header" href="#setting-up-secrets">Setting up secrets</a></h2>
-<p><em>Noxa</em> uses by default <a href="https://github.com/ryantm/agenix">agenix</a> and <a href="https://github.com/oddlama/agenix-rekey/">agenix-rekey</a> to manage secrets. To get started using secrets, you will need to generate a master key and include the public SSH host keys of your hosts in their hosts configuration.</p>
+<p><em>Noxa</em> uses <a href="https://github.com/ryantm/agenix">agenix</a> and
+<a href="https://github.com/oddlama/agenix-rekey/">agenix-rekey</a> for secrets. To get
+started, generate a master key and add each host’s public SSH host key to
+its configuration.</p>
 <h3 id="generating-a-master-key"><a class="header" href="#generating-a-master-key">Generating a master key</a></h3>
-<p>Generate a master key to encrypt secrets with.</p>
+<p>Generate a master key to encrypt secrets with:</p>
 <pre><code class="language-bash">mkdir -p $HOME/.noxa
 nix shell "nixpkgs#age" -c age-keygen -o $HOME/.noxa/master.key
 # note down the public key, you will need it below
 
-# Recommended: Encrypt the master key with a password
+# Recommended: encrypt the master key with a password
 nix run "nixpkgs#age" -- --encrypt --armor --passphrase -o $HOME/.noxa/master.key.age $HOME/.noxa/master.key
 rm $HOME/.noxa/master.key
 </code></pre>
 <h3 id="adding-a-master-key-to-the-configuration"><a class="header" href="#adding-a-master-key-to-the-configuration">Adding a master key to the configuration</a></h3>
 <blockquote>
-<p>When using the template project, navigate to <code>modules/nixos/secrets.nix</code>, you will find placeholders to add your previously generated master key to the configuration.</p>
+<p>When you use the template project, open <code>modules/nixos/secrets.nix</code> for
+placeholders to fill in with your generated master key.</p>
 </blockquote>
-<p>Create a entry in <code>noxa.secrets.options.masterIdentities</code> with the path and public key of your master key, e.g.:</p>
-<pre><code class="language-nix">noxa.secrets.options.masterIdentities = [
-  {
-    identity = "/home/user/.noxa/master.key.age";
-    pubkey = "age1qql...";
-  }
-];
-</code></pre>
-<h3 id="adding-a-new-host-or-adding-the-public-ssh-host-to-the-configuration"><a class="header" href="#adding-a-new-host-or-adding-the-public-ssh-host-to-the-configuration">Adding a new host or adding the public SSH host to the configuration</a></h3>
-<p>Secrets will be stored encrypted in the nix store, such that only the host they are meant for can decrypt them using
-their private SSH host key. Therefore, you will have to add the public SSH host key of your hosts to the respective host configuration, e.g.:</p>
-<pre><code class="language-nix">{...}: {
-  # Inside host configuration of `hostA`
-  config = {
-    # Add the public SSH host key of `hostA` to the configuration
-    noxa.secrets.options.hostPubkey = "ssh-ed25519 AAAAC...";
-  };
-}
+<p>A host needs <code>noxa.nixosModules.secrets</code> imported before it can use
+<code>noxa.secrets.*</code>. Add an entry to <code>noxa.secrets.options.masterIdentities</code>
+with the path and public key of your master key:</p>
+<pre><code class="language-nix">{ noxa, ... }: {
+  imports = [ noxa.nixosModules.secrets ];
 
-&gt; When using the template project, navigate to `hosts/vm-bob.nix`, you will find a placeholder to add the public SSH host key of `vm-bob` to the configuration.
+  noxa.secrets.options.masterIdentities = [
+    {
+      identity = "/home/user/.noxa/master.key.age";
+      pubkey = "age1qql...";
+    }
+  ];
+}
 </code></pre>
+<h3 id="adding-the-public-ssh-host-key-of-a-host"><a class="header" href="#adding-the-public-ssh-host-key-of-a-host">Adding the public SSH host key of a host</a></h3>
+<p>Noxa stores secrets encrypted in the Nix store, so only the host they are
+meant for can decrypt them, using its private SSH host key. Add the public
+SSH host key of each host to its own configuration:</p>
+<pre><code class="language-nix">{ ... }: {
+  # Inside the configuration of hostA
+  noxa.secrets.options.hostPubkey = "ssh-ed25519 AAAAC...";
+}
+</code></pre>
+<blockquote>
+<p>When you use the template project, open <code>hosts/vm-bob.nix</code> for a
+placeholder to fill in with the public SSH host key of <code>vm-bob</code>.</p>
+</blockquote>
 <h3 id="further-information-about-secrets"><a class="header" href="#further-information-about-secrets">Further information about secrets</a></h3>
-<p>Further information about secrets and how to use them can be found in the <a href="#nixos-secrets">Secrets module</a> documentation.</p>
+<p>See the <a href="#nixos-secrets">Secrets module</a> documentation for more detail.</p>
 <h2 id="compiling-and-deploying-a-configuration"><a class="header" href="#compiling-and-deploying-a-configuration">Compiling and deploying a configuration</a></h2>
 <blockquote>
-<p>When using the template project, you may use any tool to build and deploy the configuration since <em>noxa</em>’s output will be available via the <code>nixosConfigurations</code> attribute of the flake, e.g. <code>nixosConfigurations.vm-bob</code>.</p>
+<p>When you use the template project, use the normal NixOS tools. Noxa’s
+hosts already appear under the flake’s <code>nixosConfigurations</code> attribute,
+e.g. <code>nixosConfigurations.vm-bob</code>, since that’s what ez-configs builds.</p>
 </blockquote>
-<p>Compiling and deploying a new configuration, is done via the “normal” nixos
-and build commands by:</p>
+<p>Compile and deploy a configuration with the standard NixOS commands:</p>
 <pre><code class="language-bash">nixos-rebuild switch --flake .#&lt;hostname&gt;
 </code></pre>
-<p>When you are not using the template project, you might want to add compatibility for the these tools, by, e.g. adding
-the following to your <code>flake.nix</code> <code>outputs</code> section:</p>
-<pre><code class="language-nix"># NixOS tool compatibility
-nixosConfigurations = mapAttrs
-  (name: value: {
-    config = value.configuration;
-    options = value.options;
-  })
-  self.noxaConfiguration.config.nodes;
-</code></pre>
 <h1 id="further-reading"><a class="header" href="#further-reading">Further reading</a></h1>
-<p>You may continue reading on the architecture and instantiation of the module system in the <a href="#architecture">Architecture</a> or jump to the explanation of a specific module in the <a href="#modules">Modules</a> section.</p>
+<p>Continue with the <a href="#architecture">Architecture</a> page for how Noxa fits
+together internally, or jump to a specific module in the
+<a href="#modules">Modules</a> section.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="architecture"><a class="header" href="#architecture">Architecture</a></h1>
-<p>Below we explain internal concepts of <em>noxa</em>.</p>
-<h2 id="nodes"><a class="header" href="#nodes">Nodes</a></h2>
-<p>When we talk about the machines that are configured via <em>noxa</em> we use the term “node”. A node has
-a single unique name, which is used to identify it. This name is specified when declaring a node</p>
+<p>This page explains Noxa’s internal concepts.</p>
+<h2 id="hosts"><a class="header" href="#hosts">Hosts</a></h2>
+<p>Noxa calls a machine it manages a “host”. A host is a plain
+<code>nixosConfigurations.&lt;name&gt;</code> entry, discovered and built by
+<a href="https://github.com/ehllie/ez-configs">ez-configs</a> from a file under your
+<code>hosts</code> (or <code>nixos-configurations</code>) directory, the same directory layout
+ez-configs itself uses. Noxa does not build hosts; it only adds options on
+top of what ez-configs already builds.</p>
+<h3 id="the-managed-hosts-list"><a class="header" href="#the-managed-hosts-list">The managed-hosts list</a></h3>
+<p><code>noxa.managedNodes</code> is an explicit list of host names that join the Noxa
+mesh. It defaults to every host ez-configs discovers, so most setups never
+set it directly. Narrow it to exclude a host that should stay outside the
+mesh, for example an ISO installer configuration:</p>
 <pre><code class="language-nix">{
-    nodes."my-node" = { ... };
+  noxa.managedNodes = [ "hostA" "hostB" ]; # excludes "iso"
 }
 </code></pre>
-<p>Note that: the name of the node is not necessarily the same as the hostname of the machine. When
-referring nodes in the configuration, we always use the node name, never the hostname.</p>
-<h3 id="declaring-node-configuration"><a class="header" href="#declaring-node-configuration">Declaring node configuration</a></h3>
-<p>The configuration of a node is comprised of the default configuration, shared among all nodes, and the node-specific configuration. The default configuration is specified using the <code>defaults</code> attribute, while the node-specific configuration is specified under the node name. For example:</p>
-<pre><code class="language-nix">{
-    defaults.configuration = {
-        networking.hostName = mkDefault "abc";
-    };
-
-    nodes."my-node" = {
-        # node-specific configuration
-        networking.hostName = "my-node";
-    };
-
-    nodes."other-node" = {
-        # node-specific configuration
-        # inherits the default hostName "abc"
-    };
-
-    nodeNames = [ "my-node" "other-node" ];
+<p>Noxa’s own modules (wireguard, SSH) use this list to validate cross-host
+references and to iterate over every managed host without forcing evaluation
+of each host’s full configuration.</p>
+<h3 id="cross-host-configuration"><a class="header" href="#cross-host-configuration">Cross-host configuration</a></h3>
+<p>Since every host is an ordinary flake output, one host’s module can read
+another host’s configuration directly through <code>self</code>:</p>
+<pre><code class="language-nix"># hosts/hostB.nix
+{ self, ... }: {
+  services.prometheus.scrapeConfigs = [{
+    job_name = "node";
+    targets = [ "hostA:${toString self.nixosConfigurations.hostA.config.services.prometheus.exporters.node.port}" ];
+  }];
 }
 </code></pre>
-<p>Global imports and modules might, therefore, be placed in the <code>defaults</code> configuration, while node-specific imports and modules can be placed in the node configuration.</p>
-<blockquote>
-<p>Note the <code>nodeNames</code> attribute, which is a list of all node names. This is currently required, when you write noxa modules that go over all nodes, and will set properties on them. To prevent infinite recursion on module evaluation, we added this attribute, so that the module can know which nodes there are, without having to look at the <code>nodes</code> attribute itself.</p>
-<p>If you have suggestion on how to circumvent recursion in this case, please let us know via an issue or PR.</p>
-</blockquote>
+<p>This works because Nix evaluates lazily: reading one field of
+<code>self.nixosConfigurations.hostA</code> does not force the rest of it, so hostB’s
+own configuration can depend on hostA’s without a cycle, as long as the
+dependency does not loop back on itself.</p>
+<h3 id="cross-cutting-configuration"><a class="header" href="#cross-cutting-configuration">Cross-cutting configuration</a></h3>
+<p>Some settings belong to no single host: a WireGuard network’s topology, for
+example, spans every member host at once. Noxa’s own options for this kind
+of setting (<code>noxa.wireguard</code>) live in your flake-parts configuration, next
+to <code>noxa.managedNodes</code> and <code>ezConfigs.*</code>, not inside any one host’s file.</p>
 <h3 id="nixpkgs-versions"><a class="header" href="#nixpkgs-versions">Nixpkgs versions</a></h3>
-<p>By default, all nodes share the same <code>nixpkgs</code> version, which is inherited from the <code>nixpkgs</code> version
-you specified for <em>noxa</em> itself.</p>
-<pre><code class="language-nix">{ # flake configuration
-  inputs = {
-    # Nixpkgs
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
+<p>Since ez-configs builds each host with a plain <code>nixpkgs.lib.nixosSystem</code>
+call, a host uses whichever <code>nixpkgs</code> your own configuration passes it.
+Noxa does not impose one. Different hosts can use different <code>nixpkgs</code>
+versions the same way any multi-host flake-parts setup would: by building
+each host’s <code>nixosSystem</code> with the <code>nixpkgs</code> input you want for it.</p>
+<h2 id="module-system"><a class="header" href="#module-system">Module system</a></h2>
+<p>Noxa contributes options directly into your own flake-parts module tree. It
+does not run a separate module evaluation of its own. Concretely,
+<code>noxa.flakeModules.default</code> is a flake-parts module you import, exactly like
+<code>ez-configs.flakeModule</code>. There is no equivalent of the old <code>noxa-instantiate</code>
+step, and no separate special argument set for a “noxa-level” evaluation.</p>
+<p>Every host, once built by ez-configs, receives:</p>
+<ul>
+<li><code>self</code>: the flake’s own output set, most importantly <code>self.nixosConfigurations</code>.</li>
+<li><code>noxa</code>: the <em>noxa</em> flake itself, extended with <code>noxa.lib</code> (utility functions, including <code>noxa.lib.net</code>, vendored from <code>nix-net-lib</code>), <code>noxa.managedNodes</code>, and <code>noxa.wireguard</code>.</li>
+<li><code>agenix</code>/<code>agenix-rekey</code>: only meaningful once a host imports <code>noxa.nixosModules.secrets</code>, but always present in specialArgs so that import works.</li>
+</ul>
+<p>A host opts into Noxa’s own NixOS modules by importing them. Module
+inclusion is the only switch:</p>
+<pre><code class="language-nix">{ noxa, ... }: {
+  imports = [
+    noxa.nixosModules.wireguard
+    noxa.nixosModules.ssh
+    noxa.nixosModules.secrets
+  ];
+}
+</code></pre>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="modules"><a class="header" href="#modules">Modules</a></h1>
+<p>This page summarizes the modules that make up <em>noxa</em>.</p>
+<h2 id="hosts-1"><a class="header" href="#hosts-1">Hosts</a></h2>
+<p><a href="https://github.com/ehllie/ez-configs">ez-configs</a> discovers your hosts, and
+the <a href="#hosts-2">Hosts</a> page covers how Noxa’s own
+<code>noxa.managedNodes</code> option fits on top of that.</p>
+<h2 id="ssh"><a class="header" href="#ssh">SSH</a></h2>
+<p>The <a href="#ssh-module">SSH module</a> configures SSH authorized keys between
+hosts automatically. Say user <code>bob@source</code> should be able to log in to
+<code>alice@destination</code> to forward port 5555. Import <code>noxa.nixosModules.ssh</code> on
+both hosts, then declare the grant on the source host. Noxa generates the
+SSH keys, sets up the authorized key with the right restrictions, and writes
+the SSH client config for you.</p>
+<pre><code class="language-nix"># hosts/source.nix
+{ noxa, ... }: {
+  imports = [ noxa.nixosModules.ssh ];
 
-    # Nixpkgs stable
-    nixpkgs-stable.url = "github:nixos/nixpkgs/release-25.11";
+  ssh.grants.portForwarding = {
+    # connection settings
+    from = "bob";
+    to.node = "target";
+    to.user = "alice";
 
-    # Noxa
-    noxa = {
-      url = "github:0xCCF4/noxa";
-      inputs.nixpkgs.follows = "nixpkgs"; # use the nixpkgs version above
+    # configure client side options
+    to.extraOptions = {
+      # extra option to the home manager SSH module
+      LocalForward = [
+        bind.port = 5555;
+        host.address = "127.0.0.1";
+        host.port = 5555;
+      ];
+
+      # don't open a shell, only port forwarding
+      SessionType = "none";
     };
+
+    # configure server side options
+    options.open = [ "127.0.0.1:5555" ];
+
+    commands = { pkgs }: [ # only allow port forwarding, no shell or other commands
+      "${pkgs.coreutils}/bin/false"
+    ];
   };
 }
 </code></pre>
-<p>However, you can specify that a single node use a different <code>nixpkgs</code> version, by setting the <code>nixpkgs</code> attribute in the node configuration, e.g.:</p>
-<pre><code class="language-nix">{nixpkgs-stable, ...}: {
-    nodes."my-node" = {
-        nixpkgs = nixpkgs-stable; # use a different nixpkgs version for this node
-    };
-}
-</code></pre>
-<p>This node will then use the <code>nixpkgs-stable</code> version of <code>pkgs</code> and module system.</p>
-<h2 id="module-system"><a class="header" href="#module-system">Module system</a></h2>
-<p>Internally <em>noxa</em> uses the same module system to evaluate the configuration files like nixos does; via
-the <code>nixpkgs.lib.evalModules</code> function. You can, therefore, specify your (initial) modules and special args, when calling the <code>noxa-instantiate</code> function.</p>
-<p>To evaluate the configuration of a single node <em>noxa</em> will call the <code>&lt;nixpkgs&gt;/nixos/lib/eval-config.nix</code> which would
-normally be called via calling <code>&lt;nixpkgs&gt;.lib.nixosSystem</code>.</p>
-<p>By default, we pass down the following additional special args to <em>noxa</em> modules:</p>
-<ul>
-<li><code>noxa</code>: The <em>noxa</em> flake itself</li>
-<li><code>noxa.nixpkgs</code>: The nixpkgs, <em>noxa</em> uses during its module system evaluation.</li>
-<li><code>noxa.nixosModules</code>/<code>noxa.noxaModules</code>: The list of modules specified in the <em>noxa</em> flake</li>
-<li><code>noxa.lib</code>: Utility functions provided by <em>noxa</em>.</li>
-<li><code>noxa.lib.net</code>: Network related utility functions, vendored from <code>nix-net-lib</code></li>
-</ul>
-<p>To each <em>nixos</em> host evaluation, <em>noxa</em> will pass down the following additional special args:</p>
-<ul>
-<li><code>agenix</code>: The agenix module specified in the <em>noxa</em> flake</li>
-<li><code>agenix-rekey</code>: The agenix-rekey module specified in the <em>noxa</em> flake</li>
-<li><code>noxa</code>: See above, minus the <code>nixpkgs</code></li>
-<li><code>noxaHost</code>/<code>name</code>: The node name of the host being evaluated</li>
-<li><code>noxaConfig</code>: The top-level <code>config</code> attribute of the <code>noxa</code> module system evaluation</li>
-<li><code>nodes</code>: The <code>nodes.&lt;name&gt;.configuration</code> attribute of the <code>noxa</code> module system evaluation</li>
-</ul>
-<div style="break-before: page; page-break-before: always;"></div>
-<h1 id="modules"><a class="header" href="#modules">Modules</a></h1>
-<p>Below you find a short summary of functionality of the different modules
-comprising <em>noxa</em>.</p>
-<h2 id="nodes-1"><a class="header" href="#nodes-1">Nodes</a></h2>
-<p>The core framework consists of the <a href="#nodes-2">Nodes</a> module,
-providing definitions of hosts.</p>
-<h2 id="ssh"><a class="header" href="#ssh">SSH</a></h2>
-<p>The <a href="#ssh-module">SSH module</a> allows automatic configuration of SSH authorized keys
-between different hosts. You might for example want that some user (bob@source) can log in
-to a specific host (alice@destination) to forward the port 5555. This can be achieved by
-the following configuration, automatically creating required SSH keys, setting up
-authorized keys with connection restrictions, and configuration of the SSH config files.</p>
-<pre><code class="language-nix">nodes.source.configuration.ssh.grants = {
-
- # name of the grant, can be anything
- portForwarding = {
-      
-   # connection settings
-   from = "bob";
-   to.node = "target";
-   to.user = "alice";
-
-   # configure client side options
-   to.extraOptions = {
-
-     # extra option to the home manager SSH module
-     LocalForward = [
-       bind.port = 5555;
-       host.address = "127.0.0.1";
-       host.port = 5555;
-     ];
-
-     # dont open a shell, only port forwarding
-     SessionType = "none";
-
-   };
-
-   # configure server side options
-   options.open = ["127.0.0.1:5555"];
-   
-   commands = {pkgs}: [ # only allow port forwarding, no shell or other commands
-     "${pkgs.coreutils}/bin/false"
-   ];
- };
-};
-</code></pre>
-<p>Now run <code>agenix generate</code>, then <code>agenix rekey</code> and voila.</p>
+<p>Run <code>agenix generate</code>, then <code>agenix rekey</code>.</p>
 <h2 id="secrets"><a class="header" href="#secrets">Secrets</a></h2>
-<p><a href="#nixos-secrets">This module</a> allows configuring of host specific and shared secrets.</p>
-<p>For example when setting up a wireguard network, connection keys are neither owned by any
-of both peers. <em>noxa</em> will manage these shared secrets and make them available to the respective hosts.
-Under the hood, <em>noxa</em> uses <code>agenix</code> and <code>agenix-rekey</code> to manage these secrets, but adds required functionality
-for above mentioned use cases.</p>
-<pre><code class="language-nix">nodes.example.configuration = {
+<p>The <a href="#nixos-secrets">Secrets module</a> configures host-specific and
+shared secrets.</p>
+<p>A WireGuard connection key, for example, belongs to neither peer alone.
+Import <code>noxa.nixosModules.secrets</code> on a host to declare secrets for it.
+Noxa manages the shared ones and makes them available to every host that
+needs them. Under the hood, Noxa uses <code>agenix</code> and <code>agenix-rekey</code>, adding
+the multi-host bookkeeping on top.</p>
+<pre><code class="language-nix"># hosts/example.nix
+{ noxa, ... }: {
+  imports = [ noxa.nixosModules.secrets ];
+
   noxa.secrets.def = [
-    
     { # shared secret between "source" and "target"
       ident = "connection-psk-example";
       module = "noxa.wireguard";
       hosts = [ "source" "target" ];
       generator.script = "wireguard-psk";
     }
-    
-    { # host specific secret
+
+    { # host-specific secret
       ident = "interface-key-example";
       module = "noxa.wireguard";
       generator.script = "wireguard-key";
     }
 
-    { # instance wide secret, not assigned to any host
+    { # instance-wide secret, not assigned to any host
       ident = "instance-wide-secret";
       module = "something";
       global = true;
     }
-
   ];
-};
+}
 </code></pre>
 <h2 id="wireguard"><a class="header" href="#wireguard">Wireguard</a></h2>
-<p>This module allows the declaration of wireguard overlay networks
-to connect several hosts together. It uses the secrets module to automatically
-exchange secrets between the hosts, configures gateways and routing in case of
-hosts being behind NAT/without public IPs, while also allowing direct peer to peer
-connections for hosts reachable by each other.</p>
-<pre><code class="language-nix">wireguard.overlay-lan = {
+<p>The <a href="#wireguard-module">Wireguard module</a> declares WireGuard overlay
+networks that connect several hosts. It uses the secrets module to exchange
+keys automatically, configures gateways and routing for hosts behind NAT or
+without a public IP, and still allows direct peer-to-peer connections where
+hosts can reach each other.</p>
+<p>The network topology belongs to no single host, so it lives in your
+flake-parts configuration, under <code>noxa.wireguard</code>:</p>
+<pre><code class="language-nix">noxa.wireguard.overlay-lan = {
   networkAddress = "10.0.0.0/24";
 
   members = {
-    # define a host "someHost" as a member of this wireguard network 
+    # declare "someHost" as a member of this network
     someHost.deviceAddresses = "10.0.0.1/32";
     someHost.backend = "wg-quick";
     someHost.advertise.server.listenPort = 51823;
     someHost.advertise.server.firewallAllow = true;
 
-    # define another host "otherHost" as a member of this wireguard network
+    # declare "otherHost" as a member of this network
     otherHost.deviceAddresses = "10.0.0.2/32";
     otherHost.keepAlive = 30;
   };
 };
 </code></pre>
-<p>Now run <code>agenix generate</code>, then <code>agenix rekey</code> and voila.</p>
+<p>Each member host must import <code>noxa.nixosModules.wireguard</code> to pull in its
+share of this topology. Run <code>agenix generate</code>, then <code>agenix rekey</code>.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="ssh-module"><a class="header" href="#ssh-module">SSH Module</a></h1>
-<p>The SSH module automated the distribution of SSH host config between managed hosts.</p>
-<p>By specifying which user on which node has access to which user on a different node, SSH configuration and authorized SSH keys can be generated and distributed automatically.</p>
+<p>The SSH module automates SSH configuration between managed hosts.</p>
+<p>Declare which user on which host may access which user on another host, and
+Noxa generates the SSH keys, sets the authorized key on the target, and
+writes the SSH client config on the source.</p>
 <h2 id="internal-workings"><a class="header" href="#internal-workings">Internal workings</a></h2>
-<p>The SSH module automates the following steps:</p>
+<p>The SSH module automates these steps:</p>
 <ol>
-<li>Generation and distribution of SSH keypairs (via <a href="#nixos-secrets">Secrets module</a>).</li>
-<li>Configuration of authorizedKey on the target node for the targetUser (via <a href="https://search.nixos.org/options?channel=unstable&amp;show=users.users.&lt;name&gt;.openssh.authorizedKeys.keys">users.users.<name>.openssh.authorizedKeys</name></a>).</li>
-<li>Configuration of the .ssh/config file on the source node to allow easy access to the target node (via <a href="https://nix-community.github.io/home-manager/options.xhtml#opt-programs.ssh.matchBlocks">Home Manager</a>).</li>
+<li>Generates and distributes SSH keypairs (through the <a href="#nixos-secrets">Secrets module</a>).</li>
+<li>Sets the authorized key on the target host, for the target user (through <a href="https://search.nixos.org/options?channel=unstable&amp;show=users.users.&lt;name&gt;.openssh.authorizedKeys.keys">users.users.<name>.openssh.authorizedKeys</name></a>).</li>
+<li>Configures the <code>.ssh/config</code> file on the source host, for easy access to the target (through <a href="https://nix-community.github.io/home-manager/options.xhtml#opt-programs.ssh.matchBlocks">Home Manager</a>).</li>
 </ol>
 <h2 id="usage"><a class="header" href="#usage">Usage</a></h2>
-<p>When adding a new grant, renaming a grant, new secrets need to be rolled out to the affected nodes. This can be done by running <code>agenix generate</code> (to generate new secrets) and <code>agenix rekey</code> (to distribute the new secrets to the affected nodes).</p>
-<p>For a detailed list of options, see the <a href="#ssh-">SSH module reference</a>. Below are some common examples of usage.</p>
+<p>A host needs <code>noxa.nixosModules.ssh</code> imported before it can declare or
+receive <code>ssh.grants</code>. After adding, renaming, or removing a grant, roll out
+the new secrets with <code>agenix generate</code> (generates new secrets) and
+<code>agenix rekey</code> (distributes them to the affected hosts).</p>
+<p>For a full option reference, see the <a href="#ssh-">SSH module reference</a>.
+Below are common examples.</p>
 <h2 id="examples"><a class="header" href="#examples">Examples</a></h2>
 <h3 id="simple-connection"><a class="header" href="#simple-connection">Simple connection</a></h3>
 <p>Allow <code>bob@source</code> to SSH into <code>alice@target</code>:</p>
-<pre><code class="language-nix">nodes.source.configuration.ssh.grants = {
+<pre><code class="language-nix"># hosts/source.nix
+{ noxa, ... }: {
+  imports = [ noxa.nixosModules.ssh ];
 
- # name of the grant, can be anything
- access = {
-      
-   # connection settings
-   from = "bob";
-   to.node = "target";
-   to.user = "alice";
-
- };
-};
+  ssh.grants.access = {
+    # connection settings
+    from = "bob";
+    to.node = "target";
+    to.user = "alice";
+  };
+}
 </code></pre>
-<h3 id="restrict-commands-on-the-target-node"><a class="header" href="#restrict-commands-on-the-target-node">Restrict commands on the target node</a></h3>
-<p>Allow <code>bob@source</code> to SSH into <code>alice@target</code> but only allow running the <code>uptime</code> or <code>date</code> command:</p>
-<pre><code class="language-nix">nodes.source.configuration.ssh.grants = {
+<h3 id="restrict-commands-on-the-target-host"><a class="header" href="#restrict-commands-on-the-target-host">Restrict commands on the target host</a></h3>
+<p>Allow <code>bob@source</code> to SSH into <code>alice@target</code>, but only to run <code>uptime</code> or
+<code>date</code>:</p>
+<pre><code class="language-nix"># hosts/source.nix
+{ noxa, ... }: {
+  imports = [ noxa.nixosModules.ssh ];
 
- # name of the grant, can be anything
- uptime = {
-      
-   # connection settings
-   from = "bob";
-   to.node = "target";
-   to.user = "alice";
-   
-   commands = {pkgs}: [
-     "${pkgs.coreutils}/bin/uptime"
-     "${pkgs.coreutils}/bin/date"
-   ];
+  ssh.grants.uptime = {
+    # connection settings
+    from = "bob";
+    to.node = "target";
+    to.user = "alice";
 
-   # provide a list of allowed commands when no valid command is provided
-   showAvailableCommands = true;
- };
-};
+    commands = { pkgs }: [
+      "${pkgs.coreutils}/bin/uptime"
+      "${pkgs.coreutils}/bin/date"
+    ];
+
+    # list the allowed commands when the user runs something else
+    showAvailableCommands = true;
+  };
+}
 </code></pre>
 <h3 id="port-forwarding"><a class="header" href="#port-forwarding">Port forwarding</a></h3>
-<p>Allow <code>bob@source</code> to SSH into <code>alice@target</code> but only allow port forwarding on port 5555, no shell access:</p>
-<pre><code class="language-nix">nodes.source.configuration.ssh.grants = {
+<p>Allow <code>bob@source</code> to SSH into <code>alice@target</code>, but only to forward port
+5555, with no shell access:</p>
+<pre><code class="language-nix"># hosts/source.nix
+{ noxa, ... }: {
+  imports = [ noxa.nixosModules.ssh ];
 
- # name of the grant, can be anything
- portForwarding = {
-      
-   # connection settings
-   from = "bob";
-   to.node = "target";
-   to.user = "alice";
+  ssh.grants.portForwarding = {
+    # connection settings
+    from = "bob";
+    to.node = "target";
+    to.user = "alice";
 
-   # configure client side options
-   to.extraOptions = {
+    # configure client side options
+    to.extraOptions = {
+      # extra option to the home manager SSH module
+      LocalForward = [
+        bind.port = 5555;
+        host.address = "127.0.0.1";
+        host.port = 5555;
+      ];
 
-     # extra option to the home manager SSH module
-     LocalForward = [
-       bind.port = 5555;
-       host.address = "127.0.0.1";
-       host.port = 5555;
-     ];
+      # don't open a shell, only port forwarding
+      SessionType = "none";
+    };
 
-     # dont open a shell, only port forwarding
-     SessionType = "none";
+    # configure server side options
+    options.open = [ "127.0.0.1:5555" ];
 
-   };
-
-   # configure server side options
-   options.open = ["127.0.0.1:5555"];
-   
-   commands = {pkgs}: [ # only allow port forwarding, no shell or other commands
-     "${pkgs.coreutils}/bin/false"
-   ];
- };
-};
+    commands = { pkgs }: [ # only allow port forwarding, no shell or other commands
+      "${pkgs.coreutils}/bin/false"
+    ];
+  };
+}
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="ssh-"><a href="#ssh-" class="header">SSH ⚙️</a></h1>
+<h2 id="networkinghostname"><a class="header" href="#networkinghostname">networking.hostName</a></h2>
+<p>Mocked for documentation purposes.</p>
+<p><em>Type:</em>
+string</p>
+<p><em>Default:</em></p>
+<pre><code class="language-nix">"&lt;noxa-host-id&gt;"
+</code></pre>
 <h2 id="sshgrants"><a class="header" href="#sshgrants">ssh.grants</a></h2>
 <p>Grant SSH access from from node users to to node users.</p>
 <p><em>Type:</em>
@@ -1039,7 +1047,7 @@ them under, if they don’t start with the node name.</p>
 <p><em>Type:</em>
 list of string</p>
 <p><em>Default:</em></p>
-<pre><code class="language-nix">nodeNames ++ map (name: "${name}.*") nodeNames
+<pre><code class="language-nix">noxa.managedNodes ++ map (name: "${name}.*") noxa.managedNodes
 </code></pre>
 <p><em>Example:</em></p>
 <pre><code class="language-nix">[
@@ -1165,6 +1173,13 @@ string</p>
 <ul>
 <li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/nixos/secrets/default.nix">noxa/modules/nixos/secrets/default.nix</a></li>
 </ul>
+<h2 id="networkinghostname-1"><a class="header" href="#networkinghostname-1">networking.hostName</a></h2>
+<p>Mocked for documentation purposes.</p>
+<p><em>Type:</em>
+string</p>
+<p><em>Default:</em></p>
+<pre><code class="language-nix">"&lt;noxa-host-id&gt;"
+</code></pre>
 <h2 id="noxasecretsenable"><a class="header" href="#noxasecretsenable">noxa.secrets.enable</a></h2>
 <p>Enables the secrets module, multi-host secret management.</p>
 <p><em>Type:</em>
@@ -1497,270 +1512,113 @@ null or string</p>
 <li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/nixos/secrets/sshHostKeys.nix">noxa/modules/nixos/secrets/sshHostKeys.nix</a></li>
 </ul>
 <div style="break-before: page; page-break-before: always;"></div>
-<h1 id="nodes-2"><a class="header" href="#nodes-2">Nodes</a></h1>
-<p>The nodes module allows definition of hosts and their NixOS configuration.</p>
-<h2 id="defining-nodes"><a class="header" href="#defining-nodes">Defining nodes</a></h2>
-<p>A node is defined via</p>
-<pre><code class="language-nix">nodes.&lt;name&gt;.configuration = {
-  # (NixOS) configuration of the node &lt;name&gt;
+<h1 id="hosts-2"><a class="header" href="#hosts-2">Hosts</a></h1>
+<p>Noxa does not define hosts itself. <a href="https://github.com/ehllie/ez-configs">ez-configs</a>
+discovers each host from a file (or directory) under <code>ezConfigs.nixos.configurationsDirectory</code>
+and builds it with a plain <code>nixpkgs.lib.nixosSystem</code> call. Noxa adds
+<code>noxa.managedNodes</code> on top, to say which of those hosts join the Noxa mesh.</p>
+<h2 id="defining-a-host"><a class="header" href="#defining-a-host">Defining a host</a></h2>
+<p>Add a file to the configured hosts directory (<code>./hosts</code> in the template).
+The file name becomes the host name, and its content is a plain NixOS
+module, the same shape as any <code>configuration.nix</code>:</p>
+<pre><code class="language-nix"># hosts/my-node.nix
+{ ... }: {
+  # (NixOS) configuration of the host "my-node"
   # ...
-};
-nodeNames = [ "&lt;name&gt;" ];
+}
 </code></pre>
 <blockquote>
-<p>If you use the template, the nodes are automatically added
-to the <code>nodeNames</code> list.</p>
+<p>When you use the template, new files under <code>hosts/</code> are picked up
+automatically. Since the file is new, <code>git add</code> it so Nix sees it.</p>
 </blockquote>
-<h2 id="default-values-for-all-nodes"><a class="header" href="#default-values-for-all-nodes">Default values for all nodes</a></h2>
-<p>Default nixos configuration values for all nodes (or imports)
-may be specified via the <code>defaults</code> attribute, which
-is inherited by all nodes.</p>
-<pre><code class="language-nix">defaults.configuration = {
-  # default configuration for all nodes
+<h2 id="joining-the-noxa-mesh"><a class="header" href="#joining-the-noxa-mesh">Joining the Noxa mesh</a></h2>
+<p><code>noxa.managedNodes</code> defaults to every host ez-configs discovers, so most
+setups need no extra step. Set it explicitly to narrow the list, for example
+to exclude an ISO installer configuration that should stay outside the mesh:</p>
+<pre><code class="language-nix">{
+  noxa.managedNodes = [ "my-node" "other-node" ]; # excludes e.g. "iso"
+}
+</code></pre>
+<p>Noxa’s own cross-host modules (wireguard, SSH) use this list to validate
+references and to iterate over every managed host.</p>
+<h2 id="default-values-for-all-hosts"><a class="header" href="#default-values-for-all-hosts">Default values for all hosts</a></h2>
+<p>To apply NixOS configuration to every host, add a file to
+<code>ezConfigs.nixos.modulesDirectory</code> (<code>./nixos-modules</code> by default).
+Ez-configs imports it into every host automatically:</p>
+<pre><code class="language-nix"># nixos-modules/default.nix
+{ ... }: {
+  # default configuration for all hosts
   # ...
-};
+}
 </code></pre>
 <h2 id="nixpkgs-versions-1"><a class="header" href="#nixpkgs-versions-1">Nixpkgs versions</a></h2>
-<p>Each host may use its own version of nixpkgs which can be
-specified via the <code>nixpkgs</code> attribute. If not specified, the node inherits the nixpkgs version from the noxa framework.</p>
+<p>Each host is built with whichever <code>nixpkgs</code> you pass to its own
+<code>nixosSystem</code> call (through ez-configs). Noxa does not impose a shared
+version. Use a different <code>nixpkgs</code> input for a specific host the same way
+you would in any multi-host flake-parts setup.</p>
 <div style="break-before: page; page-break-before: always;"></div>
-<h1 id="nodes-"><a href="#nodes-" class="header">Nodes ⚙️</a></h1>
-<h2 id="defaults"><a class="header" href="#defaults">defaults</a></h2>
-<p>Default options applied to all nodes.</p>
-<p><em>Type:</em>
-submodule</p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">{ }
+<h1 id="wireguard-module"><a class="header" href="#wireguard-module">Wireguard Module</a></h1>
+<p>The WireGuard module declares an overlay network once and configures every
+member host from that single declaration. It exchanges connection keys
+through the secrets module, picks gateways and routes for hosts behind NAT
+or without a public IP, and still allows direct peer-to-peer connections
+between hosts that can reach each other.</p>
+<h2 id="internal-workings-1"><a class="header" href="#internal-workings-1">Internal workings</a></h2>
+<p>A network’s topology (its address range, its members, and how they connect)
+does not belong to any single host, so it lives in your flake-parts
+configuration under <code>noxa.wireguard</code>, not inside a host’s own file. Each
+member host imports <code>noxa.nixosModules.wireguard</code>, which reads its share of
+that topology and turns it into local WireGuard configuration:</p>
+<ol>
+<li>Reads which networks list this host as a member.</li>
+<li>Picks a gateway per network, honoring a manual <code>gatewayOverride</code> if you set one.</li>
+<li>Generates and exchanges keys through the <a href="#nixos-secrets">Secrets module</a>.</li>
+<li>Configures <code>networking.wireguard.interfaces</code> or <code>networking.wg-quick.interfaces</code>, depending on the network’s <code>backend</code>.</li>
+</ol>
+<p>A host may also report its own public reachability through
+<code>noxa.wireguard.reachable.internet</code>; when a network sets
+<code>autoConfigureGateway = true</code> (the default), Noxa uses that to pick a
+gateway automatically instead of requiring <code>advertise.server</code> set by hand.</p>
+<h2 id="usage-1"><a class="header" href="#usage-1">Usage</a></h2>
+<p>After you add, remove, or change network membership, roll out the new
+secrets with <code>agenix generate</code> (generates new secrets) and <code>agenix rekey</code>
+(distributes them to the affected hosts).</p>
+<p>For a full option reference of what a member host ends up with, see the
+<a href="#wireguard-">Wireguard module reference</a>.</p>
+<h2 id="example"><a class="header" href="#example">Example</a></h2>
+<p>Declare a network and its members in your flake-parts configuration:</p>
+<pre><code class="language-nix">noxa.wireguard.overlay-lan = {
+  networkAddress = "10.0.0.0/24";
+
+  members = {
+    # declare "someHost" as a member of this network
+    someHost.deviceAddresses = "10.0.0.1/32";
+    someHost.backend = "wg-quick";
+    someHost.advertise.server.listenPort = 51823;
+    someHost.advertise.server.firewallAllow = true;
+
+    # declare "otherHost" as a member of this network
+    otherHost.deviceAddresses = "10.0.0.2/32";
+    otherHost.keepAlive = 30;
+  };
+};
 </code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/nodes/default.nix">noxa/modules/noxa/nodes/default.nix</a></li>
-</ul>
-<h2 id="defaultsbuildtoplevel"><a class="header" href="#defaultsbuildtoplevel">defaults.build.toplevel</a></h2>
-<p>Build this node’s configuration into a NixOS system package.</p>
-<p>Alias to <code>config.system.build.toplevel</code>.</p>
-<p><em>Type:</em>
-package <em>(read only)</em></p>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/nodes/build.nix">noxa/modules/noxa/nodes/build.nix</a></li>
-</ul>
-<h2 id="defaultsbuildvm"><a class="header" href="#defaultsbuildvm">defaults.build.vm</a></h2>
-<p>Build this node’s configuration into a VM testing package.</p>
-<p>Alias to <code>config.system.build.vm</code>.</p>
-<p><em>Type:</em>
-package <em>(read only)</em></p>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/nodes/build.nix">noxa/modules/noxa/nodes/build.nix</a></li>
-</ul>
-<h2 id="defaultsnixpkgs"><a class="header" href="#defaultsnixpkgs">defaults.nixpkgs</a></h2>
-<p>The nixpkgs version to use when building this node.</p>
-<p>By default, if not explicitly set, it uses the same version than the Noxa flake itself.</p>
-<p><em>Type:</em>
-absolute path</p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">"&lt;nixpkgs&gt;"
+<p>Then import the module on each member host:</p>
+<pre><code class="language-nix"># hosts/someHost.nix
+{ noxa, ... }: {
+  imports = [ noxa.nixosModules.wireguard ];
+}
 </code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/nodes/nixpkgs.nix">noxa/modules/noxa/nodes/nixpkgs.nix</a></li>
-</ul>
-<h2 id="defaultsoptions"><a class="header" href="#defaultsoptions">defaults.options</a></h2>
-<p>The contents of the options defined by the nixpkgs module for this node.</p>
-<p><em>Type:</em>
-raw value <em>(read only)</em></p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">"&lt;options&gt;"
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/nodes/nixpkgs.nix">noxa/modules/noxa/nodes/nixpkgs.nix</a></li>
-</ul>
-<h2 id="defaultspkgs"><a class="header" href="#defaultspkgs">defaults.pkgs</a></h2>
-<p>The pkgs set with overlays and for the target system of this node.</p>
-<p><em>Type:</em>
-raw value <em>(read only)</em></p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">"&lt;pkgs&gt;"
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/nodes/nixpkgs.nix">noxa/modules/noxa/nodes/nixpkgs.nix</a></li>
-</ul>
-<h2 id="defaultsreachableallowhostconfiguration"><a class="header" href="#defaultsreachableallowhostconfiguration">defaults.reachable.allowHostConfiguration</a></h2>
-<p>Allow the host to configure its own reachable addresses. If set to false, values can only be set on the Noxa module level.</p>
-<p><em>Type:</em>
-boolean</p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">false
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/nodes/info.nix">noxa/modules/noxa/nodes/info.nix</a></li>
-</ul>
-<h2 id="defaultsreachableinternet"><a class="header" href="#defaultsreachableinternet">defaults.reachable.internet</a></h2>
-<p>List of external IP addresses this host is reachable at via using a public IP address.</p>
-<p><em>Type:</em>
-list of (IPv4 address or IPv6 address)</p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">[ ]
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/nodes/info.nix">noxa/modules/noxa/nodes/info.nix</a></li>
-</ul>
-<h2 id="defaultsreachablewireguardnetwork"><a class="header" href="#defaultsreachablewireguardnetwork">defaults.reachable.wireguardNetwork</a></h2>
-<p>List of IP addresses this host is reachable at via WireGuard (specified via name).</p>
-<p><em>Type:</em>
-attribute set of list of (IPv4 address or IPv6 address)</p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">{ }
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/nodes/info.nix">noxa/modules/noxa/nodes/info.nix</a></li>
-</ul>
-<h2 id="defaultsspecialargs"><a class="header" href="#defaultsspecialargs">defaults.specialArgs</a></h2>
-<p>Special arguments passed to the host modules.</p>
-<p><em>Type:</em>
-attribute set of anything</p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">{ }
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/nodes/configuration.nix">noxa/modules/noxa/nodes/configuration.nix</a></li>
-</ul>
-<h2 id="nodenames"><a class="header" href="#nodenames">nodeNames</a></h2>
-<p>A list of node names managed by Noxa. Due to the architecture of Noxa,
-noxa modules might unwillingly create new nodes, this list contains the name of all nodes
-that are currently managed by Noxa. Noxa modules can check this list to see if a node
-was created by themselves.</p>
-<pre><code>  The user must set this to the listOf all nodes they want to manage, otherwise if you
-  don't care, set this to `attrNames config.nodes`.
-</code></pre>
-<p><em>Type:</em>
-list of string</p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">[ ]
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/nodes/default.nix">noxa/modules/noxa/nodes/default.nix</a></li>
-</ul>
-<h2 id="nodes-3"><a class="header" href="#nodes-3">nodes</a></h2>
-<p>A set of nixos hosts managed by Noxa.</p>
-<p><em>Type:</em>
-attribute set of (submodule)</p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">{ }
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/nodes/default.nix">noxa/modules/noxa/nodes/default.nix</a></li>
-</ul>
-<h2 id="nodesnamebuildtoplevel"><a class="header" href="#nodesnamebuildtoplevel">nodes.&lt;name&gt;.build.toplevel</a></h2>
-<p>Build this node’s configuration into a NixOS system package.</p>
-<p>Alias to <code>config.system.build.toplevel</code>.</p>
-<p><em>Type:</em>
-package <em>(read only)</em></p>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/nodes/build.nix">noxa/modules/noxa/nodes/build.nix</a></li>
-</ul>
-<h2 id="nodesnamebuildvm"><a class="header" href="#nodesnamebuildvm">nodes.&lt;name&gt;.build.vm</a></h2>
-<p>Build this node’s configuration into a VM testing package.</p>
-<p>Alias to <code>config.system.build.vm</code>.</p>
-<p><em>Type:</em>
-package <em>(read only)</em></p>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/nodes/build.nix">noxa/modules/noxa/nodes/build.nix</a></li>
-</ul>
-<h2 id="nodesnamenixpkgs"><a class="header" href="#nodesnamenixpkgs">nodes.&lt;name&gt;.nixpkgs</a></h2>
-<p>The nixpkgs version to use when building this node.</p>
-<p>By default, if not explicitly set, it uses the same version than the Noxa flake itself.</p>
-<p><em>Type:</em>
-absolute path</p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">"&lt;nixpkgs&gt;"
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/nodes/nixpkgs.nix">noxa/modules/noxa/nodes/nixpkgs.nix</a></li>
-</ul>
-<h2 id="nodesnameoptions"><a class="header" href="#nodesnameoptions">nodes.&lt;name&gt;.options</a></h2>
-<p>The contents of the options defined by the nixpkgs module for this node.</p>
-<p><em>Type:</em>
-raw value <em>(read only)</em></p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">"&lt;options&gt;"
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/nodes/nixpkgs.nix">noxa/modules/noxa/nodes/nixpkgs.nix</a></li>
-</ul>
-<h2 id="nodesnamepkgs"><a class="header" href="#nodesnamepkgs">nodes.&lt;name&gt;.pkgs</a></h2>
-<p>The pkgs set with overlays and for the target system of this node.</p>
-<p><em>Type:</em>
-raw value <em>(read only)</em></p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">"&lt;pkgs&gt;"
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/nodes/nixpkgs.nix">noxa/modules/noxa/nodes/nixpkgs.nix</a></li>
-</ul>
-<h2 id="nodesnamereachableallowhostconfiguration"><a class="header" href="#nodesnamereachableallowhostconfiguration">nodes.&lt;name&gt;.reachable.allowHostConfiguration</a></h2>
-<p>Allow the host to configure its own reachable addresses. If set to false, values can only be set on the Noxa module level.</p>
-<p><em>Type:</em>
-boolean</p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">false
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/nodes/info.nix">noxa/modules/noxa/nodes/info.nix</a></li>
-</ul>
-<h2 id="nodesnamereachableinternet"><a class="header" href="#nodesnamereachableinternet">nodes.&lt;name&gt;.reachable.internet</a></h2>
-<p>List of external IP addresses this host is reachable at via using a public IP address.</p>
-<p><em>Type:</em>
-list of (IPv4 address or IPv6 address)</p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">[ ]
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/nodes/info.nix">noxa/modules/noxa/nodes/info.nix</a></li>
-</ul>
-<h2 id="nodesnamereachablewireguardnetwork"><a class="header" href="#nodesnamereachablewireguardnetwork">nodes.&lt;name&gt;.reachable.wireguardNetwork</a></h2>
-<p>List of IP addresses this host is reachable at via WireGuard (specified via name).</p>
-<p><em>Type:</em>
-attribute set of list of (IPv4 address or IPv6 address)</p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">{ }
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/nodes/info.nix">noxa/modules/noxa/nodes/info.nix</a></li>
-</ul>
-<h2 id="nodesnamespecialargs"><a class="header" href="#nodesnamespecialargs">nodes.&lt;name&gt;.specialArgs</a></h2>
-<p>Special arguments passed to the host modules.</p>
-<p><em>Type:</em>
-attribute set of anything</p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">{ }
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/nodes/configuration.nix">noxa/modules/noxa/nodes/configuration.nix</a></li>
-</ul>
+<p>Run <code>agenix generate</code>, then <code>agenix rekey</code>.</p>
 <div style="break-before: page; page-break-before: always;"></div>
-<h1 id="getting-started-2"><a class="header" href="#getting-started-2">Getting Started</a></h1>
-<p>todo</p>
-<div style="break-before: page; page-break-before: always;"></div>
-<h1 id="wireguard-node-config-"><a href="#wireguard-node-config-" class="header">Wireguard (Node Config) ⚙️</a></h1>
+<h1 id="wireguard-"><a href="#wireguard-" class="header">Wireguard ⚙️</a></h1>
+<h2 id="networkinghostname-2"><a class="header" href="#networkinghostname-2">networking.hostName</a></h2>
+<p>Mocked for documentation purposes.</p>
+<p><em>Type:</em>
+string</p>
+<p><em>Default:</em></p>
+<pre><code class="language-nix">"&lt;noxa-host-id&gt;"
+</code></pre>
 <h2 id="noxawireguardenable"><a class="header" href="#noxawireguardenable">noxa.wireguard.enable</a></h2>
 <p>Enables the WireGuard module, which a cross-host VPN setup utility for wireguard.</p>
 <p><em>Type:</em>
@@ -1790,6 +1648,17 @@ lazy attribute set of (submodule)</p>
 null or signed integer</p>
 <p><em>Default:</em></p>
 <pre><code class="language-nix">null
+</code></pre>
+<p><em>Declared by:</em></p>
+<ul>
+<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/nixos/wireguard/options.nix">noxa/modules/nixos/wireguard/options.nix</a></li>
+</ul>
+<h2 id="noxawireguardinterfacesnameadvertiseroutes"><a class="header" href="#noxawireguardinterfacesnameadvertiseroutes">noxa.wireguard.interfaces.&lt;name&gt;.advertise.routes</a></h2>
+<p>Networks behind this host, e.g. local containers. Peers route traffic for these networks through this host.</p>
+<p><em>Type:</em>
+list of IPv4 or IPv6 address of a normalized network in CIDR notation (no host bits set)</p>
+<p><em>Default:</em></p>
+<pre><code class="language-nix">[ ]
 </code></pre>
 <p><em>Declared by:</em></p>
 <ul>
@@ -1833,7 +1702,7 @@ boolean</p>
 <h2 id="noxawireguardinterfacesnameadvertiseserverlistenaddress"><a class="header" href="#noxawireguardinterfacesnameadvertiseserverlistenaddress">noxa.wireguard.interfaces.&lt;name&gt;.advertise.server.listenAddress</a></h2>
 <p>The address this server will listen on for incoming connections.</p>
 <p><em>Type:</em>
-IPv4 address or IPv6 address</p>
+IPv4 or IPv6 address in CIDR notation, mask optional</p>
 <p><em>Declared by:</em></p>
 <ul>
 <li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/nixos/wireguard/options.nix">noxa/modules/nixos/wireguard/options.nix</a></li>
@@ -1877,7 +1746,7 @@ one of “wireguard”, “wg-quick”</p>
 <p>List of ip addresses to assign to this interface. The server will forward traffic
 to these addresses.</p>
 <p><em>Type:</em>
-list of (IPv4 address or IPv6 address)</p>
+list of IPv4 or IPv6 address in CIDR notation, mask optional</p>
 <p><em>Declared by:</em></p>
 <ul>
 <li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/nixos/wireguard/options.nix">noxa/modules/nixos/wireguard/options.nix</a></li>
@@ -1942,10 +1811,43 @@ boolean <em>(read only)</em></p>
 <h2 id="noxawireguardinterfacesnamenetworkaddress"><a class="header" href="#noxawireguardinterfacesnamenetworkaddress">noxa.wireguard.interfaces.&lt;name&gt;.networkAddress</a></h2>
 <p>The network IP addresses. On clients, traffic of this network will be routed through the WireGuard interface.</p>
 <p><em>Type:</em>
-IPv4 address, normalized network address, or (IPv6 address, normalized network address)</p>
+IPv4 or IPv6 address of a normalized network in CIDR notation (no host bits set)</p>
 <p><em>Declared by:</em></p>
 <ul>
 <li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/nixos/wireguard/options.nix">noxa/modules/nixos/wireguard/options.nix</a></li>
+</ul>
+<h2 id="noxawireguardinterfacesnamenetworkaddress6"><a class="header" href="#noxawireguardinterfacesnamenetworkaddress6">noxa.wireguard.interfaces.&lt;name&gt;.networkAddress6</a></h2>
+<p>The IPv6 network of a dual-stack network. On clients, traffic of this network will be routed through the WireGuard interface.</p>
+<p><em>Type:</em>
+null or IPv4 or IPv6 address of a normalized network in CIDR notation (no host bits set)</p>
+<p><em>Default:</em></p>
+<pre><code class="language-nix">null
+</code></pre>
+<p><em>Declared by:</em></p>
+<ul>
+<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/nixos/wireguard/options.nix">noxa/modules/nixos/wireguard/options.nix</a></li>
+</ul>
+<h2 id="noxawireguardreachableinternet"><a class="header" href="#noxawireguardreachableinternet">noxa.wireguard.reachable.internet</a></h2>
+<p>External IP addresses this host is reachable at over the public internet.</p>
+<p><em>Type:</em>
+list of IPv4 or IPv6 address in CIDR notation, mask optional</p>
+<p><em>Default:</em></p>
+<pre><code class="language-nix">[ ]
+</code></pre>
+<p><em>Declared by:</em></p>
+<ul>
+<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/nixos/wireguard/reachable.nix">noxa/modules/nixos/wireguard/reachable.nix</a></li>
+</ul>
+<h2 id="noxawireguardreachablewireguardnetwork"><a class="header" href="#noxawireguardreachablewireguardnetwork">noxa.wireguard.reachable.wireguardNetwork</a></h2>
+<p>IP addresses this host is reachable at over an existing WireGuard network, keyed by network name.</p>
+<p><em>Type:</em>
+attribute set of list of IPv4 or IPv6 address in CIDR notation, mask optional</p>
+<p><em>Default:</em></p>
+<pre><code class="language-nix">{ }
+</code></pre>
+<p><em>Declared by:</em></p>
+<ul>
+<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/nixos/wireguard/reachable.nix">noxa/modules/nixos/wireguard/reachable.nix</a></li>
 </ul>
 <h2 id="noxawireguardroutes"><a class="header" href="#noxawireguardroutes">noxa.wireguard.routes</a></h2>
 <p>A set of intermediary connection information, automatically computed from the nixos configurations.</p>
@@ -2056,207 +1958,6 @@ string <em>(read only)</em></p>
 <p><em>Declared by:</em></p>
 <ul>
 <li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/nixos/wireguard/secrets.nix">noxa/modules/nixos/wireguard/secrets.nix</a></li>
-</ul>
-<div style="break-before: page; page-break-before: always;"></div>
-<h1 id="wireguard-noxa-config-"><a href="#wireguard-noxa-config-" class="header">Wireguard (Noxa Config) ⚙️</a></h1>
-<h2 id="wireguard-1"><a class="header" href="#wireguard-1">wireguard</a></h2>
-<p><em>Type:</em>
-attribute set of (submodule)</p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">{ }
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/wireguard.nix">noxa/modules/noxa/wireguard.nix</a></li>
-</ul>
-<h2 id="wireguardnameallownodestojoin"><a class="header" href="#wireguardnameallownodestojoin">wireguard.&lt;name&gt;.allowNodesToJoin</a></h2>
-<p>If set to true, nodes may join this network by declaring <code>noxa.wireguard.interfaces.&lt;interface&gt;</code>.
-If set to false, nodes may only join this network if declared in this network configuration.</p>
-<p><em>Type:</em>
-boolean</p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">false
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/wireguard.nix">noxa/modules/noxa/wireguard.nix</a></li>
-</ul>
-<h2 id="wireguardnameautoconfiguregateway"><a class="header" href="#wireguardnameautoconfiguregateway">wireguard.&lt;name&gt;.autoConfigureGateway</a></h2>
-<p>If set to true, the gateways for this network will be automatically configured based
-on the <code>nodes.&lt;name&gt;.reachable.internet</code> attribute.</p>
-<p><em>Type:</em>
-boolean</p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">true
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/wireguard.nix">noxa/modules/noxa/wireguard.nix</a></li>
-</ul>
-<h2 id="wireguardnamemembers"><a class="header" href="#wireguardnamemembers">wireguard.&lt;name&gt;.members</a></h2>
-<p>Configuration of the wireguard members.</p>
-<p><em>Type:</em>
-attribute set of (submodule)</p>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/wireguard.nix">noxa/modules/noxa/wireguard.nix</a></li>
-</ul>
-<h2 id="wireguardnamemembersnameadvertisekeepalive"><a class="header" href="#wireguardnamemembersnameadvertisekeepalive">wireguard.&lt;name&gt;.members.&lt;name&gt;.advertise.keepAlive</a></h2>
-<p>The keep alive interval remote peers should use when communicating with this interface.</p>
-<p>If set to any other value than null, the value will be applied to the nodes configuration.</p>
-<p><em>Type:</em>
-null or signed integer</p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">null
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/wireguard.nix">noxa/modules/noxa/wireguard.nix</a></li>
-</ul>
-<h2 id="wireguardnamemembersnameadvertiseserver"><a class="header" href="#wireguardnamemembersnameadvertiseserver">wireguard.&lt;name&gt;.members.&lt;name&gt;.advertise.server</a></h2>
-<p>Options for wireguard servers. If a wireguard interface is regarded as a server (e.g. since it has a public IP address), it may advertise its service via the <code>server.advertise</code> option.</p>
-<p>If set, all peers that would like to connect to that peer will use the advertised listen port and address as means of directly connecting to the server.</p>
-<p>Further, if <code>server.defaultGateway</code> is set, all peers that do not advertise listen port and address will be reached via the server marked as default gateway. Therefore, only one interface may be marked as default gateway at any time.</p>
-<p>If set to any other value than null, the value will be applied to the node configuration.</p>
-<p><em>Type:</em>
-null or (submodule)</p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">null
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/wireguard.nix">noxa/modules/noxa/wireguard.nix</a></li>
-</ul>
-<h2 id="wireguardnamemembersnameadvertiseserverdefaultgateway"><a class="header" href="#wireguardnamemembersnameadvertiseserverdefaultgateway">wireguard.&lt;name&gt;.members.&lt;name&gt;.advertise.server.defaultGateway</a></h2>
-<p>If set, this server will be the default gateway for clients.</p>
-<p><em>Type:</em>
-null or boolean</p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">null
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/wireguard.nix">noxa/modules/noxa/wireguard.nix</a></li>
-</ul>
-<h2 id="wireguardnamemembersnameadvertiseserverfirewallallow"><a class="header" href="#wireguardnamemembersnameadvertiseserverfirewallallow">wireguard.&lt;name&gt;.members.&lt;name&gt;.advertise.server.firewallAllow</a></h2>
-<p>If set, the nixos firewall will allow incoming connections to the advertised listen port.</p>
-<p>If set to any other value than null, the value will be applied to the node configuration.</p>
-<p><em>Type:</em>
-null or boolean</p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">null
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/wireguard.nix">noxa/modules/noxa/wireguard.nix</a></li>
-</ul>
-<h2 id="wireguardnamemembersnameadvertiseserverlistenaddress"><a class="header" href="#wireguardnamemembersnameadvertiseserverlistenaddress">wireguard.&lt;name&gt;.members.&lt;name&gt;.advertise.server.listenAddress</a></h2>
-<p>The address this server will listen on for incoming connections.</p>
-<p><em>Type:</em>
-null or IPv4 address or IPv6 address</p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">null
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/wireguard.nix">noxa/modules/noxa/wireguard.nix</a></li>
-</ul>
-<h2 id="wireguardnamemembersnameadvertiseserverlistenport"><a class="header" href="#wireguardnamemembersnameadvertiseserverlistenport">wireguard.&lt;name&gt;.members.&lt;name&gt;.advertise.server.listenPort</a></h2>
-<p>The port this server will listen on for incoming connections.</p>
-<p><em>Type:</em>
-null or signed integer</p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">null
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/wireguard.nix">noxa/modules/noxa/wireguard.nix</a></li>
-</ul>
-<h2 id="wireguardnamemembersnameautostart"><a class="header" href="#wireguardnamemembersnameautostart">wireguard.&lt;name&gt;.members.&lt;name&gt;.autostart</a></h2>
-<p>Specifies whether to autostart the WireGuard interface.</p>
-<p>Only relevant if the <code>backend</code> is set to <code>wg-quick</code>.</p>
-<p>If set to any other value than null, the value will be applied to the node configuration.</p>
-<p><em>Type:</em>
-null or boolean</p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">null
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/wireguard.nix">noxa/modules/noxa/wireguard.nix</a></li>
-</ul>
-<h2 id="wireguardnamemembersnamebackend"><a class="header" href="#wireguardnamemembersnamebackend">wireguard.&lt;name&gt;.members.&lt;name&gt;.backend</a></h2>
-<p>The backend to use for WireGuard config generation.</p>
-<ul>
-<li><code>wireguard</code>: Uses the <code>networking.wireguard.interfaces</code> module to generate the configuration.</li>
-<li><code>wg-quick</code>: Uses the <code>networking.wg-quick.interfaces</code> module to generate the configuration.</li>
-</ul>
-<p>If set to any other value than null, the value will be applied to the node configuration.</p>
-<p><em>Type:</em>
-null or one of “wireguard”, “wg-quick”</p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">"wireguard"
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/wireguard.nix">noxa/modules/noxa/wireguard.nix</a></li>
-</ul>
-<h2 id="wireguardnamemembersnamedeviceaddresses"><a class="header" href="#wireguardnamemembersnamedeviceaddresses">wireguard.&lt;name&gt;.members.&lt;name&gt;.deviceAddresses</a></h2>
-<p>List of ip addresses to assign to this interface. The server will forward traffic
-to these addresses.</p>
-<p><em>Type:</em>
-null or ((list of (IPv4 address or IPv6 address)) or (IPv4 address or IPv6 address) convertible to it)</p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">null
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/wireguard.nix">noxa/modules/noxa/wireguard.nix</a></li>
-</ul>
-<h2 id="wireguardnamemembersnamegatewayoverride"><a class="header" href="#wireguardnamemembersnamegatewayoverride">wireguard.&lt;name&gt;.members.&lt;name&gt;.gatewayOverride</a></h2>
-<p>If set, this interface will use the specified node as the gateway for connecting to the wireguard network.</p>
-<p>If set to any other value than null, the value will be applied to the nodes configuration.</p>
-<p><em>Type:</em>
-null or string</p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">null
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/wireguard.nix">noxa/modules/noxa/wireguard.nix</a></li>
-</ul>
-<h2 id="wireguardnamemembersnamekeepalive"><a class="header" href="#wireguardnamemembersnamekeepalive">wireguard.&lt;name&gt;.members.&lt;name&gt;.keepAlive</a></h2>
-<p>The default keep alive interval this interface will use when communicating with remote peers.</p>
-<p>If the remote end uses <code>advertise.keepAlive</code>, the minimum value of both will be used.</p>
-<p>If set to any other value than null, the value will be applied to the nodes configuration.</p>
-<p><em>Type:</em>
-null or signed integer</p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">null
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/wireguard.nix">noxa/modules/noxa/wireguard.nix</a></li>
-</ul>
-<h2 id="wireguardnamemembersnameonlyspecifieddeviceaddresses"><a class="header" href="#wireguardnamemembersnameonlyspecifieddeviceaddresses">wireguard.&lt;name&gt;.members.&lt;name&gt;.onlySpecifiedDeviceAddresses</a></h2>
-<p>If set to true, device addresses set by the node configuration are rejected.
-If set to false, the node might add additional device addresses to the interface.</p>
-<p><em>Type:</em>
-boolean</p>
-<p><em>Default:</em></p>
-<pre><code class="language-nix">true
-</code></pre>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/wireguard.nix">noxa/modules/noxa/wireguard.nix</a></li>
-</ul>
-<h2 id="wireguardnamenetworkaddress"><a class="header" href="#wireguardnamenetworkaddress">wireguard.&lt;name&gt;.networkAddress</a></h2>
-<p>The network address of the wireguard network.</p>
-<p><em>Type:</em>
-IPv4 address, normalized network address, or (IPv6 address, normalized network address)</p>
-<p><em>Declared by:</em></p>
-<ul>
-<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/noxa/wireguard.nix">noxa/modules/noxa/wireguard.nix</a></li>
 </ul>
 
                     </main>

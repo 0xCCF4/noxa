@@ -1,4 +1,25 @@
+## networking\.hostName
+
+Mocked for documentation purposes\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"<noxa-host-id>"
+```
+
+
+
 ## noxa\.wireguard\.enable
+
+
 
 Enables the WireGuard module, which a cross-host VPN setup utility for wireguard\.
 
@@ -62,6 +83,30 @@ null or signed integer
 
 ```nix
 null
+```
+
+*Declared by:*
+ - [noxa/modules/nixos/wireguard/options\.nix](https://github.com/0xCCF4/noxa/tree/main/modules/nixos/wireguard/options.nix)
+
+
+
+## noxa\.wireguard\.interfaces\.\<name>\.advertise\.routes
+
+
+
+Networks behind this host, e\.g\. local containers\. Peers route traffic for these networks through this host\.
+
+
+
+*Type:*
+list of IPv4 or IPv6 address of a normalized network in CIDR notation (no host bits set)
+
+
+
+*Default:*
+
+```nix
+[ ]
 ```
 
 *Declared by:*
@@ -154,7 +199,7 @@ The address this server will listen on for incoming connections\.
 
 
 *Type:*
-IPv4 address or IPv6 address
+IPv4 or IPv6 address in CIDR notation, mask optional
 
 *Declared by:*
  - [noxa/modules/nixos/wireguard/options\.nix](https://github.com/0xCCF4/noxa/tree/main/modules/nixos/wireguard/options.nix)
@@ -240,7 +285,7 @@ to these addresses\.
 
 
 *Type:*
-list of (IPv4 address or IPv6 address)
+list of IPv4 or IPv6 address in CIDR notation, mask optional
 
 *Declared by:*
  - [noxa/modules/nixos/wireguard/options\.nix](https://github.com/0xCCF4/noxa/tree/main/modules/nixos/wireguard/options.nix)
@@ -379,10 +424,82 @@ The network IP addresses\. On clients, traffic of this network will be routed th
 
 
 *Type:*
-IPv4 address, normalized network address, or (IPv6 address, normalized network address)
+IPv4 or IPv6 address of a normalized network in CIDR notation (no host bits set)
 
 *Declared by:*
  - [noxa/modules/nixos/wireguard/options\.nix](https://github.com/0xCCF4/noxa/tree/main/modules/nixos/wireguard/options.nix)
+
+
+
+## noxa\.wireguard\.interfaces\.\<name>\.networkAddress6
+
+
+
+The IPv6 network of a dual-stack network\. On clients, traffic of this network will be routed through the WireGuard interface\.
+
+
+
+*Type:*
+null or IPv4 or IPv6 address of a normalized network in CIDR notation (no host bits set)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [noxa/modules/nixos/wireguard/options\.nix](https://github.com/0xCCF4/noxa/tree/main/modules/nixos/wireguard/options.nix)
+
+
+
+## noxa\.wireguard\.reachable\.internet
+
+
+
+External IP addresses this host is reachable at over the public internet\.
+
+
+
+*Type:*
+list of IPv4 or IPv6 address in CIDR notation, mask optional
+
+
+
+*Default:*
+
+```nix
+[ ]
+```
+
+*Declared by:*
+ - [noxa/modules/nixos/wireguard/reachable\.nix](https://github.com/0xCCF4/noxa/tree/main/modules/nixos/wireguard/reachable.nix)
+
+
+
+## noxa\.wireguard\.reachable\.wireguardNetwork
+
+
+
+IP addresses this host is reachable at over an existing WireGuard network, keyed by network name\.
+
+
+
+*Type:*
+attribute set of list of IPv4 or IPv6 address in CIDR notation, mask optional
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+*Declared by:*
+ - [noxa/modules/nixos/wireguard/reachable\.nix](https://github.com/0xCCF4/noxa/tree/main/modules/nixos/wireguard/reachable.nix)
 
 
 

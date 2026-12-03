@@ -35,10 +35,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-395c5dd1.js";
+            window.path_to_searchindex_js = "../searchindex-67c4f0fc.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-5de2427f.js"></script>
+        <script src="../toc-8316b110.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -177,7 +177,14 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h2 id="sshgrants"><a class="header" href="#sshgrants">ssh.grants</a></h2>
+                        <h2 id="networkinghostname"><a class="header" href="#networkinghostname">networking.hostName</a></h2>
+<p>Mocked for documentation purposes.</p>
+<p><em>Type:</em>
+string</p>
+<p><em>Default:</em></p>
+<pre><code class="language-nix">"&lt;noxa-host-id&gt;"
+</code></pre>
+<h2 id="sshgrants"><a class="header" href="#sshgrants">ssh.grants</a></h2>
 <p>Grant SSH access from from node users to to node users.</p>
 <p><em>Type:</em>
 attribute set of (submodule)</p>
@@ -493,7 +500,7 @@ them under, if they don’t start with the node name.</p>
 <p><em>Type:</em>
 list of string</p>
 <p><em>Default:</em></p>
-<pre><code class="language-nix">nodeNames ++ map (name: "${name}.*") nodeNames
+<pre><code class="language-nix">noxa.managedNodes ++ map (name: "${name}.*") noxa.managedNodes
 </code></pre>
 <p><em>Example:</em></p>
 <pre><code class="language-nix">[

@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>Wireguard (Node Config) ⚙️ - Noxa</title>
+        <title>Wireguard ⚙️ - Noxa</title>
 
 
         <!-- Custom HTML head -->
@@ -35,10 +35,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-395c5dd1.js";
+            window.path_to_searchindex_js = "../searchindex-67c4f0fc.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-5de2427f.js"></script>
+        <script src="../toc-8316b110.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -177,7 +177,14 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h2 id="noxawireguardenable"><a class="header" href="#noxawireguardenable">noxa.wireguard.enable</a></h2>
+                        <h2 id="networkinghostname"><a class="header" href="#networkinghostname">networking.hostName</a></h2>
+<p>Mocked for documentation purposes.</p>
+<p><em>Type:</em>
+string</p>
+<p><em>Default:</em></p>
+<pre><code class="language-nix">"&lt;noxa-host-id&gt;"
+</code></pre>
+<h2 id="noxawireguardenable"><a class="header" href="#noxawireguardenable">noxa.wireguard.enable</a></h2>
 <p>Enables the WireGuard module, which a cross-host VPN setup utility for wireguard.</p>
 <p><em>Type:</em>
 boolean</p>
@@ -206,6 +213,17 @@ lazy attribute set of (submodule)</p>
 null or signed integer</p>
 <p><em>Default:</em></p>
 <pre><code class="language-nix">null
+</code></pre>
+<p><em>Declared by:</em></p>
+<ul>
+<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/nixos/wireguard/options.nix">noxa/modules/nixos/wireguard/options.nix</a></li>
+</ul>
+<h2 id="noxawireguardinterfacesnameadvertiseroutes"><a class="header" href="#noxawireguardinterfacesnameadvertiseroutes">noxa.wireguard.interfaces.&lt;name&gt;.advertise.routes</a></h2>
+<p>Networks behind this host, e.g. local containers. Peers route traffic for these networks through this host.</p>
+<p><em>Type:</em>
+list of IPv4 or IPv6 address of a normalized network in CIDR notation (no host bits set)</p>
+<p><em>Default:</em></p>
+<pre><code class="language-nix">[ ]
 </code></pre>
 <p><em>Declared by:</em></p>
 <ul>
@@ -249,7 +267,7 @@ boolean</p>
 <h2 id="noxawireguardinterfacesnameadvertiseserverlistenaddress"><a class="header" href="#noxawireguardinterfacesnameadvertiseserverlistenaddress">noxa.wireguard.interfaces.&lt;name&gt;.advertise.server.listenAddress</a></h2>
 <p>The address this server will listen on for incoming connections.</p>
 <p><em>Type:</em>
-IPv4 address or IPv6 address</p>
+IPv4 or IPv6 address in CIDR notation, mask optional</p>
 <p><em>Declared by:</em></p>
 <ul>
 <li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/nixos/wireguard/options.nix">noxa/modules/nixos/wireguard/options.nix</a></li>
@@ -293,7 +311,7 @@ one of “wireguard”, “wg-quick”</p>
 <p>List of ip addresses to assign to this interface. The server will forward traffic
 to these addresses.</p>
 <p><em>Type:</em>
-list of (IPv4 address or IPv6 address)</p>
+list of IPv4 or IPv6 address in CIDR notation, mask optional</p>
 <p><em>Declared by:</em></p>
 <ul>
 <li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/nixos/wireguard/options.nix">noxa/modules/nixos/wireguard/options.nix</a></li>
@@ -358,10 +376,43 @@ boolean <em>(read only)</em></p>
 <h2 id="noxawireguardinterfacesnamenetworkaddress"><a class="header" href="#noxawireguardinterfacesnamenetworkaddress">noxa.wireguard.interfaces.&lt;name&gt;.networkAddress</a></h2>
 <p>The network IP addresses. On clients, traffic of this network will be routed through the WireGuard interface.</p>
 <p><em>Type:</em>
-IPv4 address, normalized network address, or (IPv6 address, normalized network address)</p>
+IPv4 or IPv6 address of a normalized network in CIDR notation (no host bits set)</p>
 <p><em>Declared by:</em></p>
 <ul>
 <li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/nixos/wireguard/options.nix">noxa/modules/nixos/wireguard/options.nix</a></li>
+</ul>
+<h2 id="noxawireguardinterfacesnamenetworkaddress6"><a class="header" href="#noxawireguardinterfacesnamenetworkaddress6">noxa.wireguard.interfaces.&lt;name&gt;.networkAddress6</a></h2>
+<p>The IPv6 network of a dual-stack network. On clients, traffic of this network will be routed through the WireGuard interface.</p>
+<p><em>Type:</em>
+null or IPv4 or IPv6 address of a normalized network in CIDR notation (no host bits set)</p>
+<p><em>Default:</em></p>
+<pre><code class="language-nix">null
+</code></pre>
+<p><em>Declared by:</em></p>
+<ul>
+<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/nixos/wireguard/options.nix">noxa/modules/nixos/wireguard/options.nix</a></li>
+</ul>
+<h2 id="noxawireguardreachableinternet"><a class="header" href="#noxawireguardreachableinternet">noxa.wireguard.reachable.internet</a></h2>
+<p>External IP addresses this host is reachable at over the public internet.</p>
+<p><em>Type:</em>
+list of IPv4 or IPv6 address in CIDR notation, mask optional</p>
+<p><em>Default:</em></p>
+<pre><code class="language-nix">[ ]
+</code></pre>
+<p><em>Declared by:</em></p>
+<ul>
+<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/nixos/wireguard/reachable.nix">noxa/modules/nixos/wireguard/reachable.nix</a></li>
+</ul>
+<h2 id="noxawireguardreachablewireguardnetwork"><a class="header" href="#noxawireguardreachablewireguardnetwork">noxa.wireguard.reachable.wireguardNetwork</a></h2>
+<p>IP addresses this host is reachable at over an existing WireGuard network, keyed by network name.</p>
+<p><em>Type:</em>
+attribute set of list of IPv4 or IPv6 address in CIDR notation, mask optional</p>
+<p><em>Default:</em></p>
+<pre><code class="language-nix">{ }
+</code></pre>
+<p><em>Declared by:</em></p>
+<ul>
+<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/nixos/wireguard/reachable.nix">noxa/modules/nixos/wireguard/reachable.nix</a></li>
 </ul>
 <h2 id="noxawireguardroutes"><a class="header" href="#noxawireguardroutes">noxa.wireguard.routes</a></h2>
 <p>A set of intermediary connection information, automatically computed from the nixos configurations.</p>
@@ -482,9 +533,6 @@ string <em>(read only)</em></p>
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                             </a>
 
-                            <a rel="next prefetch" href="../options/wireguard.noxa.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
-                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
-                            </a>
 
                         <div style="clear: both"></div>
                     </nav>
@@ -496,9 +544,6 @@ string <em>(read only)</em></p>
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                     </a>
 
-                    <a rel="next prefetch" href="../options/wireguard.noxa.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
-                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
-                    </a>
             </nav>
 
         </div>

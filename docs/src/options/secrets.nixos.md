@@ -167,6 +167,27 @@ string
 
 
 
+## networking\.hostName
+
+
+
+Mocked for documentation purposes\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"<noxa-host-id>"
+```
+
+
+
 ## noxa\.secrets\.enable
 
 

@@ -1,4 +1,25 @@
+## networking\.hostName
+
+Mocked for documentation purposes\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"<noxa-host-id>"
+```
+
+
+
 ## ssh\.grants
+
+
 
 Grant SSH access from from node users to to node users\.
 
@@ -657,7 +678,7 @@ list of string
 *Default:*
 
 ```nix
-nodeNames ++ map (name: "${name}.*") nodeNames
+noxa.managedNodes ++ map (name: "${name}.*") noxa.managedNodes
 ```
 
 

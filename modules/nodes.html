@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>Nodes - Noxa</title>
+        <title>Hosts - Noxa</title>
 
 
         <!-- Custom HTML head -->
@@ -35,10 +35,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-395c5dd1.js";
+            window.path_to_searchindex_js = "../searchindex-67c4f0fc.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-5de2427f.js"></script>
+        <script src="../toc-8316b110.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -177,32 +177,50 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h1 id="nodes"><a class="header" href="#nodes">Nodes</a></h1>
-<p>The nodes module allows definition of hosts and their NixOS configuration.</p>
-<h2 id="defining-nodes"><a class="header" href="#defining-nodes">Defining nodes</a></h2>
-<p>A node is defined via</p>
-<pre><code class="language-nix">nodes.&lt;name&gt;.configuration = {
-  # (NixOS) configuration of the node &lt;name&gt;
+                        <h1 id="hosts"><a class="header" href="#hosts">Hosts</a></h1>
+<p>Noxa does not define hosts itself. <a href="https://github.com/ehllie/ez-configs">ez-configs</a>
+discovers each host from a file (or directory) under <code>ezConfigs.nixos.configurationsDirectory</code>
+and builds it with a plain <code>nixpkgs.lib.nixosSystem</code> call. Noxa adds
+<code>noxa.managedNodes</code> on top, to say which of those hosts join the Noxa mesh.</p>
+<h2 id="defining-a-host"><a class="header" href="#defining-a-host">Defining a host</a></h2>
+<p>Add a file to the configured hosts directory (<code>./hosts</code> in the template).
+The file name becomes the host name, and its content is a plain NixOS
+module, the same shape as any <code>configuration.nix</code>:</p>
+<pre><code class="language-nix"># hosts/my-node.nix
+{ ... }: {
+  # (NixOS) configuration of the host "my-node"
   # ...
-};
-nodeNames = [ "&lt;name&gt;" ];
+}
 </code></pre>
 <blockquote>
-<p>If you use the template, the nodes are automatically added
-to the <code>nodeNames</code> list.</p>
+<p>When you use the template, new files under <code>hosts/</code> are picked up
+automatically. Since the file is new, <code>git add</code> it so Nix sees it.</p>
 </blockquote>
-<h2 id="default-values-for-all-nodes"><a class="header" href="#default-values-for-all-nodes">Default values for all nodes</a></h2>
-<p>Default nixos configuration values for all nodes (or imports)
-may be specified via the <code>defaults</code> attribute, which
-is inherited by all nodes.</p>
-<pre><code class="language-nix">defaults.configuration = {
-  # default configuration for all nodes
+<h2 id="joining-the-noxa-mesh"><a class="header" href="#joining-the-noxa-mesh">Joining the Noxa mesh</a></h2>
+<p><code>noxa.managedNodes</code> defaults to every host ez-configs discovers, so most
+setups need no extra step. Set it explicitly to narrow the list, for example
+to exclude an ISO installer configuration that should stay outside the mesh:</p>
+<pre><code class="language-nix">{
+  noxa.managedNodes = [ "my-node" "other-node" ]; # excludes e.g. "iso"
+}
+</code></pre>
+<p>Noxa’s own cross-host modules (wireguard, SSH) use this list to validate
+references and to iterate over every managed host.</p>
+<h2 id="default-values-for-all-hosts"><a class="header" href="#default-values-for-all-hosts">Default values for all hosts</a></h2>
+<p>To apply NixOS configuration to every host, add a file to
+<code>ezConfigs.nixos.modulesDirectory</code> (<code>./nixos-modules</code> by default).
+Ez-configs imports it into every host automatically:</p>
+<pre><code class="language-nix"># nixos-modules/default.nix
+{ ... }: {
+  # default configuration for all hosts
   # ...
-};
+}
 </code></pre>
 <h2 id="nixpkgs-versions"><a class="header" href="#nixpkgs-versions">Nixpkgs versions</a></h2>
-<p>Each host may use its own version of nixpkgs which can be
-specified via the <code>nixpkgs</code> attribute. If not specified, the node inherits the nixpkgs version from the noxa framework.</p>
+<p>Each host is built with whichever <code>nixpkgs</code> you pass to its own
+<code>nixosSystem</code> call (through ez-configs). Noxa does not impose a shared
+version. Use a different <code>nixpkgs</code> input for a specific host the same way
+you would in any multi-host flake-parts setup.</p>
 
                     </main>
 
@@ -212,7 +230,7 @@ specified via the <code>nixpkgs</code> attribute. If not specified, the node inh
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                             </a>
 
-                            <a rel="next prefetch" href="../options/nodes.noxa.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                            <a rel="next prefetch" href="../modules/wireguard.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
                             </a>
 
@@ -226,7 +244,7 @@ specified via the <code>nixpkgs</code> attribute. If not specified, the node inh
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                     </a>
 
-                    <a rel="next prefetch" href="../options/nodes.noxa.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                    <a rel="next prefetch" href="../modules/wireguard.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
                     </a>
             </nav>

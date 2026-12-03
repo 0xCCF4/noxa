@@ -1,4 +1,25 @@
+## networking\.hostName
+
+Mocked for documentation purposes\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"<noxa-host-id>"
+```
+
+
+
 ## options
+
+
 
 The options set, useful for package lookups for options\.
 

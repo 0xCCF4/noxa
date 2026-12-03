@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>Wireguard - Noxa</title>
+        <title>Wireguard ⚙️ - Noxa</title>
 
 
         <!-- Custom HTML head -->
@@ -35,10 +35,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-395c5dd1.js";
+            window.path_to_searchindex_js = "../searchindex-67c4f0fc.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-5de2427f.js"></script>
+        <script src="../toc-8316b110.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -177,14 +177,65 @@
 
                 <div id="mdbook-content" class="content">
                     <main>
-                        <h1 id="getting-started"><a class="header" href="#getting-started">Getting Started</a></h1>
-<p>todo</p>
+                        <h1 id="wireguard-module"><a class="header" href="#wireguard-module">Wireguard Module</a></h1>
+<p>The WireGuard module declares an overlay network once and configures every
+member host from that single declaration. It exchanges connection keys
+through the secrets module, picks gateways and routes for hosts behind NAT
+or without a public IP, and still allows direct peer-to-peer connections
+between hosts that can reach each other.</p>
+<h2 id="internal-workings"><a class="header" href="#internal-workings">Internal workings</a></h2>
+<p>A network’s topology (its address range, its members, and how they connect)
+does not belong to any single host, so it lives in your flake-parts
+configuration under <code>noxa.wireguard</code>, not inside a host’s own file. Each
+member host imports <code>noxa.nixosModules.wireguard</code>, which reads its share of
+that topology and turns it into local WireGuard configuration:</p>
+<ol>
+<li>Reads which networks list this host as a member.</li>
+<li>Picks a gateway per network, honoring a manual <code>gatewayOverride</code> if you set one.</li>
+<li>Generates and exchanges keys through the <a href="./secrets.html">Secrets module</a>.</li>
+<li>Configures <code>networking.wireguard.interfaces</code> or <code>networking.wg-quick.interfaces</code>, depending on the network’s <code>backend</code>.</li>
+</ol>
+<p>A host may also report its own public reachability through
+<code>noxa.wireguard.reachable.internet</code>; when a network sets
+<code>autoConfigureGateway = true</code> (the default), Noxa uses that to pick a
+gateway automatically instead of requiring <code>advertise.server</code> set by hand.</p>
+<h2 id="usage"><a class="header" href="#usage">Usage</a></h2>
+<p>After you add, remove, or change network membership, roll out the new
+secrets with <code>agenix generate</code> (generates new secrets) and <code>agenix rekey</code>
+(distributes them to the affected hosts).</p>
+<p>For a full option reference of what a member host ends up with, see the
+<a href="../options/wireguard.nixos.html">Wireguard module reference</a>.</p>
+<h2 id="example"><a class="header" href="#example">Example</a></h2>
+<p>Declare a network and its members in your flake-parts configuration:</p>
+<pre><code class="language-nix">noxa.wireguard.overlay-lan = {
+  networkAddress = "10.0.0.0/24";
+
+  members = {
+    # declare "someHost" as a member of this network
+    someHost.deviceAddresses = "10.0.0.1/32";
+    someHost.backend = "wg-quick";
+    someHost.advertise.server.listenPort = 51823;
+    someHost.advertise.server.firewallAllow = true;
+
+    # declare "otherHost" as a member of this network
+    otherHost.deviceAddresses = "10.0.0.2/32";
+    otherHost.keepAlive = 30;
+  };
+};
+</code></pre>
+<p>Then import the module on each member host:</p>
+<pre><code class="language-nix"># hosts/someHost.nix
+{ noxa, ... }: {
+  imports = [ noxa.nixosModules.wireguard ];
+}
+</code></pre>
+<p>Run <code>agenix generate</code>, then <code>agenix rekey</code>.</p>
 
                     </main>
 
                     <nav class="nav-wrapper" aria-label="Page navigation">
                         <!-- Mobile navigation buttons -->
-                            <a rel="prev" href="../options/nodes.noxa.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                            <a rel="prev" href="../modules/nodes.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                             </a>
 
@@ -198,7 +249,7 @@
             </div>
 
             <nav class="nav-wide-wrapper" aria-label="Page navigation">
-                    <a rel="prev" href="../options/nodes.noxa.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                    <a rel="prev" href="../modules/nodes.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                     </a>
 

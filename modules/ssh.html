@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>SSH - Noxa</title>
+        <title>SSH ⚙️ - Noxa</title>
 
 
         <!-- Custom HTML head -->
@@ -35,10 +35,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-395c5dd1.js";
+            window.path_to_searchindex_js = "../searchindex-67c4f0fc.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-5de2427f.js"></script>
+        <script src="../toc-8316b110.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -178,91 +178,96 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="ssh-module"><a class="header" href="#ssh-module">SSH Module</a></h1>
-<p>The SSH module automated the distribution of SSH host config between managed hosts.</p>
-<p>By specifying which user on which node has access to which user on a different node, SSH configuration and authorized SSH keys can be generated and distributed automatically.</p>
+<p>The SSH module automates SSH configuration between managed hosts.</p>
+<p>Declare which user on which host may access which user on another host, and
+Noxa generates the SSH keys, sets the authorized key on the target, and
+writes the SSH client config on the source.</p>
 <h2 id="internal-workings"><a class="header" href="#internal-workings">Internal workings</a></h2>
-<p>The SSH module automates the following steps:</p>
+<p>The SSH module automates these steps:</p>
 <ol>
-<li>Generation and distribution of SSH keypairs (via <a href="./secrets.html">Secrets module</a>).</li>
-<li>Configuration of authorizedKey on the target node for the targetUser (via <a href="https://search.nixos.org/options?channel=unstable&amp;show=users.users.&lt;name&gt;.openssh.authorizedKeys.keys">users.users.<name>.openssh.authorizedKeys</name></a>).</li>
-<li>Configuration of the .ssh/config file on the source node to allow easy access to the target node (via <a href="https://nix-community.github.io/home-manager/options.xhtml#opt-programs.ssh.matchBlocks">Home Manager</a>).</li>
+<li>Generates and distributes SSH keypairs (through the <a href="./secrets.html">Secrets module</a>).</li>
+<li>Sets the authorized key on the target host, for the target user (through <a href="https://search.nixos.org/options?channel=unstable&amp;show=users.users.&lt;name&gt;.openssh.authorizedKeys.keys">users.users.<name>.openssh.authorizedKeys</name></a>).</li>
+<li>Configures the <code>.ssh/config</code> file on the source host, for easy access to the target (through <a href="https://nix-community.github.io/home-manager/options.xhtml#opt-programs.ssh.matchBlocks">Home Manager</a>).</li>
 </ol>
 <h2 id="usage"><a class="header" href="#usage">Usage</a></h2>
-<p>When adding a new grant, renaming a grant, new secrets need to be rolled out to the affected nodes. This can be done by running <code>agenix generate</code> (to generate new secrets) and <code>agenix rekey</code> (to distribute the new secrets to the affected nodes).</p>
-<p>For a detailed list of options, see the <a href="../options/ssh.nixos.html">SSH module reference</a>. Below are some common examples of usage.</p>
+<p>A host needs <code>noxa.nixosModules.ssh</code> imported before it can declare or
+receive <code>ssh.grants</code>. After adding, renaming, or removing a grant, roll out
+the new secrets with <code>agenix generate</code> (generates new secrets) and
+<code>agenix rekey</code> (distributes them to the affected hosts).</p>
+<p>For a full option reference, see the <a href="../options/ssh.nixos.html">SSH module reference</a>.
+Below are common examples.</p>
 <h2 id="examples"><a class="header" href="#examples">Examples</a></h2>
 <h3 id="simple-connection"><a class="header" href="#simple-connection">Simple connection</a></h3>
 <p>Allow <code>bob@source</code> to SSH into <code>alice@target</code>:</p>
-<pre><code class="language-nix">nodes.source.configuration.ssh.grants = {
+<pre><code class="language-nix"># hosts/source.nix
+{ noxa, ... }: {
+  imports = [ noxa.nixosModules.ssh ];
 
- # name of the grant, can be anything
- access = {
-      
-   # connection settings
-   from = "bob";
-   to.node = "target";
-   to.user = "alice";
-
- };
-};
+  ssh.grants.access = {
+    # connection settings
+    from = "bob";
+    to.node = "target";
+    to.user = "alice";
+  };
+}
 </code></pre>
-<h3 id="restrict-commands-on-the-target-node"><a class="header" href="#restrict-commands-on-the-target-node">Restrict commands on the target node</a></h3>
-<p>Allow <code>bob@source</code> to SSH into <code>alice@target</code> but only allow running the <code>uptime</code> or <code>date</code> command:</p>
-<pre><code class="language-nix">nodes.source.configuration.ssh.grants = {
+<h3 id="restrict-commands-on-the-target-host"><a class="header" href="#restrict-commands-on-the-target-host">Restrict commands on the target host</a></h3>
+<p>Allow <code>bob@source</code> to SSH into <code>alice@target</code>, but only to run <code>uptime</code> or
+<code>date</code>:</p>
+<pre><code class="language-nix"># hosts/source.nix
+{ noxa, ... }: {
+  imports = [ noxa.nixosModules.ssh ];
 
- # name of the grant, can be anything
- uptime = {
-      
-   # connection settings
-   from = "bob";
-   to.node = "target";
-   to.user = "alice";
-   
-   commands = {pkgs}: [
-     "${pkgs.coreutils}/bin/uptime"
-     "${pkgs.coreutils}/bin/date"
-   ];
+  ssh.grants.uptime = {
+    # connection settings
+    from = "bob";
+    to.node = "target";
+    to.user = "alice";
 
-   # provide a list of allowed commands when no valid command is provided
-   showAvailableCommands = true;
- };
-};
+    commands = { pkgs }: [
+      "${pkgs.coreutils}/bin/uptime"
+      "${pkgs.coreutils}/bin/date"
+    ];
+
+    # list the allowed commands when the user runs something else
+    showAvailableCommands = true;
+  };
+}
 </code></pre>
 <h3 id="port-forwarding"><a class="header" href="#port-forwarding">Port forwarding</a></h3>
-<p>Allow <code>bob@source</code> to SSH into <code>alice@target</code> but only allow port forwarding on port 5555, no shell access:</p>
-<pre><code class="language-nix">nodes.source.configuration.ssh.grants = {
+<p>Allow <code>bob@source</code> to SSH into <code>alice@target</code>, but only to forward port
+5555, with no shell access:</p>
+<pre><code class="language-nix"># hosts/source.nix
+{ noxa, ... }: {
+  imports = [ noxa.nixosModules.ssh ];
 
- # name of the grant, can be anything
- portForwarding = {
-      
-   # connection settings
-   from = "bob";
-   to.node = "target";
-   to.user = "alice";
+  ssh.grants.portForwarding = {
+    # connection settings
+    from = "bob";
+    to.node = "target";
+    to.user = "alice";
 
-   # configure client side options
-   to.extraOptions = {
+    # configure client side options
+    to.extraOptions = {
+      # extra option to the home manager SSH module
+      LocalForward = [
+        bind.port = 5555;
+        host.address = "127.0.0.1";
+        host.port = 5555;
+      ];
 
-     # extra option to the home manager SSH module
-     LocalForward = [
-       bind.port = 5555;
-       host.address = "127.0.0.1";
-       host.port = 5555;
-     ];
+      # don't open a shell, only port forwarding
+      SessionType = "none";
+    };
 
-     # dont open a shell, only port forwarding
-     SessionType = "none";
+    # configure server side options
+    options.open = [ "127.0.0.1:5555" ];
 
-   };
-
-   # configure server side options
-   options.open = ["127.0.0.1:5555"];
-   
-   commands = {pkgs}: [ # only allow port forwarding, no shell or other commands
-     "${pkgs.coreutils}/bin/false"
-   ];
- };
-};
+    commands = { pkgs }: [ # only allow port forwarding, no shell or other commands
+      "${pkgs.coreutils}/bin/false"
+    ];
+  };
+}
 </code></pre>
 
                     </main>

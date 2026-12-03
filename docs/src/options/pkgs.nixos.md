@@ -1,4 +1,25 @@
+## networking\.hostName
+
+Mocked for documentation purposes\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"<noxa-host-id>"
+```
+
+
+
 ## pkgs
+
+
 
 The pkgs variable, useful for package lookups inside Noxa modules\.
 

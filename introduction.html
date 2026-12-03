@@ -35,10 +35,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-395c5dd1.js";
+            window.path_to_searchindex_js = "searchindex-67c4f0fc.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-5de2427f.js"></script>
+        <script src="toc-8316b110.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -178,106 +178,104 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="intro"><a class="header" href="#intro">Intro</a></h1>
-<p><strong>Noxa</strong> is a tool to ease the configuration of multi-host NixOS configurations.
-Starting with the motivation, design goals, and design decisions, this handbook guides
-you through setting up a multi-host NixOS configuration.</p>
+<p><strong>Noxa</strong> is a harness and a set of NixOS modules that make cross-host
+features easy in a multi-host NixOS setup. This handbook starts with the
+motivation and design, then guides you through setting up a Noxa project.</p>
 <h2 id="motivation"><a class="header" href="#motivation">Motivation</a></h2>
-<p>NixOS is a Linux distribution configuration solution composed of modules and packages
-<a href="https://nixos.org/manual/nixos/stable/#preface">NixOS Manual</a>. While
-<a href="https://github.com/NixOS/nixpkgs/">nixpkgs</a> provides many modules for configuring NixOS
-machines, it lacks fundamental support for configuration beyond the scope of a single host.</p>
-<p>In practice, some hosts share configuration settings. Imagine that you configure four
-different NixOS machines and would like to set up a WireGuard overlay network between them.
-You will likely configure <code>networking.wireguard.interfaces.&lt;name&gt;</code> on each host,
-but there are several open questions:</p>
+<p>NixOS configures a Linux distribution through modules and packages (see the
+<a href="https://nixos.org/manual/nixos/stable/#preface">NixOS Manual</a>).
+<a href="https://github.com/NixOS/nixpkgs/">nixpkgs</a> ships many modules for a single
+host, but it has no built-in support for configuration that spans several
+hosts.</p>
+<p>In practice, hosts often share configuration. Say you configure four NixOS
+machines and want a WireGuard overlay network between them. You could set
+<code>networking.wireguard.interfaces.&lt;name&gt;</code> on each host, but two questions come
+up:</p>
 <ol>
-<li>Is specifying each network redundantly on each host necessary? Boiling it down: specifying a network (and members) once globally should be enough, right?</li>
-<li>How do you manage secrets efficiently? Preshared connection keys, for example, are owned not by one but by two hosts. Should you specify them on several hosts redundantly, or would it be sufficient to declare the network topology globally?</li>
+<li>Do you need to repeat the network definition on every host? Declaring a network (and its members) once, globally, should be enough.</li>
+<li>How do you manage secrets? A pre-shared connection key belongs to two hosts, not one. Do you declare it redundantly on both hosts, or does declaring the network topology once suffice?</li>
 </ol>
-<p>The problem we face here is, that the existance/declaration of the overlay network is conceptually
-not part any host specific configuration. Instead only the membership to this network
-might be a host specific setting.</p>
-<p><strong>Noxa</strong> builds another layer on top of the “normal”
-per-system nixos configuration by providing inter host dependencies and configuration options; a higher-abstraction module system environment (see the Examples below).</p>
+<p>The overlay network itself is not part of any single host’s configuration.
+Only a host’s <em>membership</em> in that network is a host-specific setting.</p>
+<p>Multi-host configuration itself is already possible without Noxa.
+<a href="https://github.com/ehllie/ez-configs">ez-configs</a> discovers and builds many
+hosts from one flake, and one host can read another host’s configuration
+through <code>self.nixosConfigurations</code>. Noxa does not replace this. Noxa adds the
+parts that ez-configs does not have: a harness for cross-host options and
+modules that use it for common multi-host tasks.</p>
 <h2 id="goal"><a class="header" href="#goal">Goal</a></h2>
-<p>The goal of <strong>Noxa</strong> is to fill the gap of nixos-modules limited to only a single host,
-providing a framework to support the configuration of multiple hosts that:</p>
+<p><strong>Noxa</strong> does not build hosts. ez-configs does that. Noxa gives you:</p>
 <ol>
-<li>Depend on each other</li>
-<li>Depend on a global configuration that is not part of any specific host</li>
-<li>Automate as many tasks that multi-host management demands (like exchanging secrets, overlay network configuration, inter device SSH connection setup, …).</li>
+<li><strong>The harness:</strong> a flake-parts module that plugs into ez-configs. It adds
+the <code>noxa.managedNodes</code> list, options that describe a whole fleet (for
+example <code>noxa.wireguard</code>), and the <code>noxa</code> special argument (with
+<code>noxa.lib</code>) in every host.</li>
+<li><strong>The modules:</strong> NixOS modules that use the harness for common multi-host
+tasks: secret exchange (<code>secrets</code>), overlay networks (<code>wireguard</code>), and
+cross-host SSH access (<code>ssh</code>). A host imports only the modules it needs.</li>
 </ol>
-<h2 id="how-does-it-work"><a class="header" href="#how-does-it-work">How does it work</a></h2>
-<p>At the highest level, <strong>Noxa</strong> uses the nixpkgs module system to declare global
-settings and entities that do not belong to any specific host and the hosts itself.
-Settings specified here (in <em>noxa modules</em>) do not belong to the configuration of
-any specific host unless specified under <code>nodes.&lt;name&gt;.configuration</code>,
-which holds the configuration of the host <code>&lt;name&gt;</code>.</p>
-<p>For example, the following <em>Noxa module</em> declares two hosts, while <code>hostB</code>
-depends on the configuration values of <code>hostA</code>.</p>
-<pre><code class="language-nix">{config, ...}: {
-    # Declaration of `hostA`
-    nodes.hostA.configuration = {
-        # Add prometheus node exporter on non-default port
-        services.prometheus.exporters.node = {
-            enable = true;
-            openFirewall = true;
-            port = 6000;
-        };
+<h2 id="how-it-works"><a class="header" href="#how-it-works">How it works</a></h2>
+<p><strong>Noxa</strong> ships as a <a href="https://flake.parts/">flake-parts</a> module. You import it
+into your own flake, alongside <a href="https://github.com/ehllie/ez-configs">ez-configs</a>,
+which discovers your hosts and builds each <code>nixosConfigurations.&lt;name&gt;</code> entry.
+Noxa adds two things on top: <code>noxa.managedNodes</code>, an explicit list of which
+hosts join the Noxa mesh, and <code>noxa.wireguard</code>, cross-host network topology
+that does not belong to any single host. A host opts into Noxa’s own NixOS
+modules (wireguard, SSH, secrets) by importing them.</p>
+<pre><code class="language-nix"># flake.nix
+{
+  # noxa.flakeModules.default also imports ez-configs.
+  imports = [ inputs.noxa.flakeModules.default ];
 
-        /* Other NixOS configuration options */
-    };
+  ezConfigs.root = self.outPath;
+  noxa.managedNodes = [ "hostA" "hostB" ];
 
-    # Declaration of `hostB`
-    nodes.hostB.configuration = {
-        # Import some nixos module for this host only
-        imports = [
-            ./some-nixos-module.nix
-        ];
+  # A network that does not belong to any single host.
+  noxa.wireguard.overlay-lan = {
+    networkAddress = "10.0.0.0/24";
+    members.hostA.deviceAddresses = "10.0.0.1/32";
+    members.hostB.deviceAddresses = "10.0.0.2/32";
+  };
+}
+</code></pre>
+<pre><code class="language-nix"># hosts/hostB.nix, discovered by ez-configs
+{ config, self, noxa, ... }: {
+  imports = [ noxa.nixosModules.wireguard ];
 
-        # Configure prometheus collector
-        services.prometheus = {
-            enable = true;
-            scrapeConfigs = [{
-                job_name = "node";
-                targets = [
-                    # access config of `hostA`
-                    "hostA:${config.nodes.hostA.configuration.services.prometheus.exporters.node.port}"
-                ]
-            }];
-        };
-    };
-
-    imports = [
-        ./some-other-noxa-module.nix
-    ];
-
-    /* Other Noxa configuration options */
+  # Read hostA's own config directly. This is plain flake and ez-configs
+  # behavior, not a Noxa feature: self.nixosConfigurations is an ordinary
+  # flake output, reachable from any host's own module.
+  services.prometheus.scrapeConfigs = [{
+    job_name = "node";
+    targets = [ "hostA:${toString self.nixosConfigurations.hostA.config.services.prometheus.exporters.node.port}" ];
+  }];
 }
 </code></pre>
 <blockquote>
-<p>For a reference, which options are available to <em>noxa modules</em> checkout <a href="./modules.html">Modules</a>.</p>
+<p>For a reference of Noxa’s own options, see <a href="./modules.html">Modules</a>.</p>
 </blockquote>
 <h2 id="getting-started"><a class="header" href="#getting-started">Getting started</a></h2>
-<p>To quick start, initialize a new <em>noxa/nixos</em> project via:</p>
+<p>To start, initialize a new <em>noxa/nixos</em> project:</p>
 <pre><code class="language-bash">nix flake init --template github:0xccf4/noxa
 </code></pre>
-<p>Compiling and deploying a new configuration, is done via the “normal” nixos
-build commands, e.g.:</p>
+<p>Compile and deploy a configuration with the standard NixOS commands:</p>
 <pre><code class="language-bash">nixos-rebuild switch --flake .#&lt;hostname&gt;
 </code></pre>
-<p>A more detailed guide is found in <a href="./getting-started.html">Getting Started</a></p>
+<p>The <a href="./getting-started.html">Getting Started</a> page walks through this in
+detail.</p>
 <h2 id="contributing"><a class="header" href="#contributing">Contributing</a></h2>
-<p>Contributions are welcome. Suggest new features and bugs via issues. Pull requests are welcome.</p>
+<p>Contributions are welcome. File issues for bugs or feature requests. Pull
+requests are welcome too.</p>
 <h2 id="related-projects"><a class="header" href="#related-projects">Related projects</a></h2>
-<p>List of other multi-host configuration frameworks (feel free to add others):</p>
+<p>Other multi-host configuration projects (send a PR to add more):</p>
 <ul>
 <li><a href="https://github.com/infinisil/nixus/">nixus @infinisil (GPLv3)</a></li>
 </ul>
 <blockquote>
-<p>Why another framework?</p>
-<p>Initially <a href="https://github.com/0xCCF4/">@0xCCF4</a> started the project to learn Nix in-depth,
-but since it has grown into a usable multi-host configuration framework that is used on a daily basis.</p>
+<p>Why another project?</p>
+<p><a href="https://github.com/0xCCF4/">@0xCCF4</a> started the project to learn Nix in
+depth. It has since grown into a harness and module set for multi-host
+NixOS setups, used as a daily driver.</p>
 </blockquote>
 
                     </main>
