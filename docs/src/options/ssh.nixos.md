@@ -613,3 +613,118 @@ string
  - [noxa/modules/nixos/ssh/options\.nix](https://github.com/0xCCF4/noxa/tree/main/modules/nixos/ssh/options.nix)
 
 
+
+## ssh\.postQuantum\.enable
+
+
+
+Require post-quantum key exchange (` kexAlgorithms `) when connecting to ` hostPatterns `
+and through SSH grants\. Harvest-now-decrypt-later: classic key exchange (X25519,
+ECDH, DH) recorded today can be decrypted by a future quantum computer\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [noxa/modules/nixos/ssh/pqc\.nix](https://github.com/0xCCF4/noxa/tree/main/modules/nixos/ssh/pqc.nix)
+
+
+
+## ssh\.postQuantum\.hostPatterns
+
+
+
+` Host ` patterns of the own machines the settings apply to\. Add the names you reach
+them under, if they don’t start with the node name\.
+
+
+
+*Type:*
+list of string
+
+
+
+*Default:*
+
+```nix
+nodeNames ++ map (name: "${name}.*") nodeNames
+```
+
+
+
+*Example:*
+
+```nix
+[
+  "*.vlan"
+  "server.example.com"
+]
+```
+
+*Declared by:*
+ - [noxa/modules/nixos/ssh/pqc\.nix](https://github.com/0xCCF4/noxa/tree/main/modules/nixos/ssh/pqc.nix)
+
+
+
+## ssh\.postQuantum\.kexAlgorithms
+
+
+
+The key exchange algorithms allowed towards the own nodes; hybrid post-quantum only\.
+
+
+
+*Type:*
+list of string
+
+
+
+*Default:*
+
+```nix
+[
+  "mlkem768x25519-sha256"
+  "sntrup761x25519-sha512"
+  "sntrup761x25519-sha512@openssh.com"
+]
+```
+
+*Declared by:*
+ - [noxa/modules/nixos/ssh/pqc\.nix](https://github.com/0xCCF4/noxa/tree/main/modules/nixos/ssh/pqc.nix)
+
+
+
+## ssh\.postQuantum\.mldsaHostKeysOnly
+
+
+
+Only accept post-quantum ` ssh-mldsa44-ed25519 ` host keys from ` hostPatterns `
+(OpenSSH >= 10\.6)\. Enable once every node offers that host key\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+*Declared by:*
+ - [noxa/modules/nixos/ssh/pqc\.nix](https://github.com/0xCCF4/noxa/tree/main/modules/nixos/ssh/pqc.nix)
+
+
