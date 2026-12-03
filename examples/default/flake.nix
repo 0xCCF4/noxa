@@ -30,7 +30,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # Multi-host configuration framework
+    # Cross-host harness and modules on top of ez-configs
     noxa = {
       url = "github:0xccf4/noxa";
       # url = "/home/mx/Documents/noxa";
@@ -41,10 +41,11 @@
     };
   };
 
-  outputs = inputs@{ flake-parts, ... }:
+  outputs = inputs@{ flake-parts, noxa, ... }:
     # https://flake.parts/module-arguments.html
     flake-parts.lib.mkFlake { inherit inputs; } (top@{ config, withSystem, moduleWithSystem, ... }: {
       imports = [
+        noxa.flakeModules.default
         ./parts
       ];
       systems = [

@@ -1,4 +1,4 @@
-{ config, noxa, lib, nodes, ... }:
+{ config, noxa, lib, self, ... }:
 with builtins; with lib; let
   template = backend: name:
     let
@@ -9,11 +9,17 @@ with builtins; with lib; let
       peers = attrsets.mapAttrs
         (neighbor: cfg:
           let
-            otherHost = nodes.${neighbor}.noxa.wireguard.interfaces.${name};
-            otherSecrets = nodes.${neighbor}.noxa.wireguard.secrets.${name};
+            otherHost = self.nixosConfigurations.${neighbor}.config.noxa.wireguard.interfaces.${name};
+            otherSecrets = self.nixosConfigurations.${neighbor}.config.noxa.wireguard.secrets.${name};
           in
           {
-            allowedIPs = otherHost.deviceAddresses ++ (lists.optional (elem neighbor routes.participants.gateways) ourConfig.networkAddress);
+            allowedIPs = otherHost.deviceAddresses
+              ++ otherHost.advertise.routes
+              # networks behind peers reached through this neighbor (as gateway)
+              ++ (concatMap (peer: self.nixosConfigurations.${peer.target}.config.noxa.wireguard.interfaces.${name}.advertise.routes)
+              (filter (peer: peer.via == neighbor && peer.target != neighbor) routes.peers))
+              ++ (lists.optionals (elem neighbor routes.participants.gateways)
+              ([ ourConfig.networkAddress ] ++ lists.optional (ourConfig.networkAddress6 != null) ourConfig.networkAddress6));
             persistentKeepalive = mkIf (cfg.keepAlive != null) cfg.keepAlive;
             endpoint = mkIf (otherHost.advertise.server != null) "${otherHost.advertise.server.listenAddress or "<invalid>"}:${toString otherHost.advertise.server.listenPort or "<invalid>"}";
             publicKey = otherSecrets.publicKey;

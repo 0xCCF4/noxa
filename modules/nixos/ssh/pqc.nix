@@ -5,11 +5,10 @@
    to the own nodes, and, once every node offers it, ML-DSA host keys. Only for the own
    nodes, not globally: external servers (GitHub, GitLab, ...) may not offer it yet.
 */
-{ config, lib, ... }: with lib; with builtins;
+{ config, lib, noxa, ... }: with lib; with builtins;
 let
   cfg = config.ssh.postQuantum;
-  # optional: hosts built without a noxa node context have no `noxaConfig` module argument
-  nodeNames = attrNames (config._module.args.noxaConfig.nodes or { });
+  nodeNames = noxa.managedNodes or [ ];
 in
 {
   options.ssh.postQuantum = with types; {
@@ -45,7 +44,7 @@ in
     hostPatterns = mkOption {
       type = listOf str;
       default = nodeNames ++ map (name: "${name}.*") nodeNames;
-      defaultText = literalExpression ''nodeNames ++ map (name: "''${name}.*") nodeNames'';
+      defaultText = literalExpression ''noxa.managedNodes ++ map (name: "''${name}.*") noxa.managedNodes'';
       example = [ "*.vlan" "server.example.com" ];
       description = ''
         `Host` patterns of the own machines the settings apply to. Add the names you reach
