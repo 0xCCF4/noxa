@@ -67,6 +67,8 @@
         # Configuration of agenix rekey for usage in the examples
         agenix-rekey = inputs.agenix-rekey.configure {
           userFlake = self;
+          # age >= 1.3: rage (the default) can't read post-quantum (`age-keygen -pq`) identities
+          agePackage = p: p.age;
           nixosConfigurations = attrsets.mapAttrs (name: value: { config = value.configuration; }) noxaConfiguration.config.nodes;
         };
 

@@ -382,7 +382,25 @@ in
       (secret: mkIf (!(elem noxaHost secret.hosts))
         "${fgYellow}Defined secret ${fgCyan}'${secret.identifier}'${fgYellow} is not shared to the host on which it is defined: ${fgCyan}'${noxaHost}'${fgYellow}, instead it is shared to: ${fgCyan}${toJSON secret.hosts}${default}"
       )
-      cfg.def);
+      cfg.def)
+    # Post-quantum: only hybrid ML-KEM-768 + X25519 keys (`age-keygen -pq`, `age1pq1...`)
+    # protect the secrets against harvest-now-decrypt-later. age refuses to mix classic and
+    # hybrid recipients in one file, so one classic recipient keeps the whole file classic.
+    ++ (map
+      (key: "${fgYellow}noxa.secrets: ${fgCyan}${key.what}${fgYellow} is not a post-quantum age recipient (${fgCyan}${substring 0 24 key.pubkey}...${fgYellow}), secrets encrypted to it aren't quantum-safe. Use a hybrid key: ${fgCyan}age-keygen -pq${fgYellow} (${fgCyan}age1pq1...${fgYellow}).${default}")
+      (filter (key: isString key.pubkey && !(hasPrefix "age1pq1" key.pubkey)) (
+        optional (config.age.rekey.hostPubkey != options.age.rekey.hostPubkey.default)
+          { what = "age.rekey.hostPubkey"; pubkey = config.age.rekey.hostPubkey; }
+        ++ map (id: { what = "age.rekey.masterIdentities"; pubkey = id.pubkey or null; })
+          (filter isAttrs config.age.rekey.masterIdentities)
+        ++ map (pubkey: { what = "age.rekey.extraEncryptionPubkeys"; inherit pubkey; })
+          config.age.rekey.extraEncryptionPubkeys
+      )))
+    # SSH host keys as age identities are classic (rsa, ed25519), and OpenSSH >= 10.6's
+    # `mldsa44-ed25519` host key can't be parsed by age at all ("unhandled key type"), which
+    # aborts all decryption. Downstream: set age.identityPaths to a hybrid age key.
+    ++ optional (any (path: elem path config.age.identityPaths) config.noxa.sshHostKeys.hostKeysPrivate)
+      "${fgYellow}noxa.secrets: ${fgCyan}age.identityPaths${fgYellow} uses SSH host keys (${fgCyan}${concatStringsSep ", " (filter (path: elem path config.age.identityPaths) config.noxa.sshHostKeys.hostKeysPrivate)}${fgYellow}). These aren't post-quantum, and an ${fgCyan}mldsa44-ed25519${fgYellow} host key breaks decryption. Use a hybrid age identity (${fgCyan}age-keygen -pq${fgYellow}) instead.${default}";
 
     noxa.secrets.hostSecretsPath = mkIf (cfg.secretsPath != null) (mkDefault (cfg.secretsPath + "/host/${noxaHost}"));
     noxa.secrets.sharedSecretsPath = mkIf (cfg.secretsPath != null) (mkDefault (cfg.secretsPath + "/shared"));

@@ -69,5 +69,6 @@
 
       age.generators.ssh-keys-ed25519 = ssh-keys "ed25519";
       age.generators.ssh-keys-rsa = ssh-keys "rsa";
+      age.generators.ssh-keys-mldsa44-ed25519 = ssh-keys "mldsa44-ed25519";
     };
 }

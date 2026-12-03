@@ -226,9 +226,13 @@
               default = true;
             };
             sshGenKeyType = mkOption {
-              description = "When generating SSH keys use this key type.";
-              type = enum [ "ed25519" "rsa" ];
-              default = "ed25519";
+              description = ''
+                When generating SSH keys use this key type. `mldsa44-ed25519` is post-quantum
+                (ML-DSA-44 + Ed25519 hybrid, OpenSSH >= 10.6); the target host must accept it
+                (`PubkeyAcceptedAlgorithms`), older OpenSSH versions cannot use the key.
+              '';
+              type = enum [ "mldsa44-ed25519" "ed25519" "rsa" ];
+              default = "mldsa44-ed25519";
             };
             commands = mkOption {
               description = ''
