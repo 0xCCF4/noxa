@@ -34,6 +34,28 @@ in
       readOnly = true;
     };
 
+    publicKey = mkOption {
+      type = nullOr str;
+      default =
+        let key = config.noxa.secrets.options.hostPubkey or null; in
+        if key != null && hasPrefix "ssh-" key then key else null;
+      defaultText = literalExpression ''
+        config.noxa.secrets.options.hostPubkey, if it is an SSH key ("ssh-..."), else null
+      '';
+      example = "ssh-mldsa44-ed25519 AAAA...";
+      description = ''
+        Public SSH host key of this node (`<type> <base64>`). SSH grants to this node pin it in
+        their known_hosts (`ssh.grants.<name>.to.sshFingerprint`); null means no pinning, the
+        user's `~/.ssh/known_hosts` is used.
+
+        Defaults to `noxa.secrets.options.hostPubkey` while that is the SSH host key (age
+        converts ed25519 SSH keys). Set it explicitly once the secrets use a dedicated age key
+        (e.g. a post-quantum `age1pq1...` recipient, which isn't an SSH key), and to the
+        `ssh-mldsa44-ed25519` host key to authenticate the node post-quantum: only the pinned
+        key type is accepted, so pinning just the ML-DSA key rules out a downgrade to ed25519.
+      '';
+    };
+
     impermanencePathOverride = mkOption {
       type = nullOr str;
       default = null;

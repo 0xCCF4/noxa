@@ -51,7 +51,7 @@
                     type = str;
                   };
                   sshFingerprint = mkOption {
-                    description = "Expected SSH host key fingerprint of the destination node.";
+                    description = "Expected SSH host key of the destination node (`<type> <base64>`), pinned in the grant's known_hosts. Defaults to the destination's `noxa.sshHostKeys.publicKey`.";
                     type = nullOr str;
                     default = null;
                   };
@@ -121,7 +121,8 @@
                 };
                 config =
                   let
-                    key = self.nixosConfigurations."${submodInner.config.node}".config.noxa.secrets.options.hostPubkey or null;
+                    # the SSH host key, not the secrets' age recipient (noxa.secrets.options.hostPubkey)
+                    key = self.nixosConfigurations."${submodInner.config.node}".config.noxa.sshHostKeys.publicKey or null;
                   in
                   {
                     sshFingerprint = mkIf (key != null) key;
