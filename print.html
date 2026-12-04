@@ -36,7 +36,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-67c4f0fc.js";
+            window.path_to_searchindex_js = "searchindex-2b6500e1.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-8316b110.js"></script>
@@ -1010,7 +1010,7 @@ signed integer</p>
 <li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/nixos/ssh/options.nix">noxa/modules/nixos/ssh/options.nix</a></li>
 </ul>
 <h2 id="sshgrantsnametosshfingerprint"><a class="header" href="#sshgrantsnametosshfingerprint">ssh.grants.&lt;name&gt;.to.sshFingerprint</a></h2>
-<p>Expected SSH host key fingerprint of the destination node.</p>
+<p>Expected SSH host key of the destination node (<code>&lt;type&gt; &lt;base64&gt;</code>), pinned in the grant’s known_hosts. Defaults to the destination’s <code>noxa.sshHostKeys.publicKey</code>.</p>
 <p><em>Type:</em>
 null or string</p>
 <p><em>Default:</em></p>
@@ -1506,6 +1506,28 @@ storage location of the keys; useful when using impermanence setups.</p>
 null or string</p>
 <p><em>Default:</em></p>
 <pre><code class="language-nix">null
+</code></pre>
+<p><em>Declared by:</em></p>
+<ul>
+<li><a href="https://github.com/0xCCF4/noxa/tree/main/modules/nixos/secrets/sshHostKeys.nix">noxa/modules/nixos/secrets/sshHostKeys.nix</a></li>
+</ul>
+<h2 id="noxasshhostkeyspublickey"><a class="header" href="#noxasshhostkeyspublickey">noxa.sshHostKeys.publicKey</a></h2>
+<p>Public SSH host key of this node (<code>&lt;type&gt; &lt;base64&gt;</code>). SSH grants to this node pin it in
+their known_hosts (<code>ssh.grants.&lt;name&gt;.to.sshFingerprint</code>); null means no pinning, the
+user’s <code>~/.ssh/known_hosts</code> is used.</p>
+<p>Defaults to <code>noxa.secrets.options.hostPubkey</code> while that is the SSH host key (age
+converts ed25519 SSH keys). Set it explicitly once the secrets use a dedicated age key
+(e.g. a post-quantum <code>age1pq1...</code> recipient, which isn’t an SSH key), and to the
+<code>ssh-mldsa44-ed25519</code> host key to authenticate the node post-quantum: only the pinned
+key type is accepted, so pinning just the ML-DSA key rules out a downgrade to ed25519.</p>
+<p><em>Type:</em>
+null or string</p>
+<p><em>Default:</em></p>
+<pre><code class="language-nix">config.noxa.secrets.options.hostPubkey, if it is an SSH key ("ssh-..."), else null
+
+</code></pre>
+<p><em>Example:</em></p>
+<pre><code class="language-nix">"ssh-mldsa44-ed25519 AAAA..."
 </code></pre>
 <p><em>Declared by:</em></p>
 <ul>

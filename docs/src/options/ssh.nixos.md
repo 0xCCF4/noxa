@@ -599,7 +599,7 @@ signed integer
 
 
 
-Expected SSH host key fingerprint of the destination node\.
+Expected SSH host key of the destination node (` <type> <base64> `), pinned in the grant’s known_hosts\. Defaults to the destination’s ` noxa.sshHostKeys.publicKey `\.
 
 
 
